@@ -1,0 +1,107 @@
+{
+  "projectType": "saas",
+  "projectName": "Bad UI",
+  "projectDescription": "A research-backed catalog of UI antipatterns with WCAG/Nielsen-mapped case studies, production-ready code fixes, and improvement guides for frontend developers.",
+  "theme": "willow",
+  "primaryColor": "#7c7c7c",
+  "lightColor": "#070707",
+  "darkColor": "#c4c4c4",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/antipattern-library",
+              "features/categories",
+              "features/improvement-guides",
+              "features/tools-resources"
+            ]
+          },
+          {
+            "group": "Using the Platform",
+            "pages": [
+              "platform/browsing-patterns",
+              "platform/user-accounts",
+              "platform/contributing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Antipattern Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": ["reference/overview", "reference/impact-levels"]
+          },
+          {
+            "group": "Categories",
+            "pages": [
+              "reference/categories/forms",
+              "reference/categories/navigation",
+              "reference/categories/accessibility",
+              "reference/categories/mobile",
+              "reference/categories/feedback",
+              "reference/categories/layout",
+              "reference/categories/typography",
+              "reference/categories/dark-patterns",
+              "reference/categories/loading",
+              "reference/categories/control-theatre",
+              "reference/categories/notifications",
+              "reference/categories/micro-ux"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Improvement Guides",
+        "groups": [
+          {
+            "group": "Accessibility",
+            "pages": [
+              "guides/colour-contrast",
+              "guides/keyboard-navigation",
+              "guides/touch-targets",
+              "guides/form-labels"
+            ]
+          },
+          {
+            "group": "UX Best Practices",
+            "pages": [
+              "guides/error-handling",
+              "guides/loading-states"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "120+ documented UI antipatterns with WCAG and Nielsen heuristic references",
+    "12 structured categories covering Forms, Navigation, Accessibility, Dark Patterns, and more",
+    "Production-ready code fixes for each antipattern",
+    "Business impact quantification per antipattern",
+    "WCAG 2.1-mapped improvement guides with actionable checklists",
+    "Curated toolkit of free accessibility and testing tools",
+    "User accounts with Supabase authentication",
+    "Searchable and filterable pattern library",
+    "Impact severity classification (Critical, High, Medium, Low)",
+    "Real user story quotes for each antipattern"
+  ],
+  "publicApiSurface": [
+    "GET /antipatterns/:slug — fetch a single antipattern by slug",
+    "Supabase table: public.antipatterns (id, slug, title, excerpt, category, impact, wcag_refs, nielsen_refs, code_fix, business_impact, pro_tip, user_story)",
+    "Supabase table: public.profiles (id, username, display_name, avatar_url, bio, website)",
+    "DbAntipattern interface: { id, slug, title, excerpt, category, impact, cover_url, wcag_refs, nielsen_refs, code_fix, stat_line, why, bad_description, good_description, business_impact, pro_tip, user_story }",
+    "Category slugs: forms, navigation, accessibility, mobile, feedback, layout, typography, dark-patterns, loading, control, notifications, micro-ux",
+    "Impact levels: Critical | High | Medium | Low",
+    "upsert_antipattern() — PLpgSQL function for seeding/updating antipattern data"
+  ]
+}
