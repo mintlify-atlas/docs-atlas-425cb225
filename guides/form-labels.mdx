@@ -1,0 +1,296 @@
+---
+title: "Form Labels"
+description: "Every input needs a persistent visible label. Placeholder text is not a label — it disappears on focus and fails WCAG 1.3.1."
+---
+
+<Note>
+  **WCAG 1.3.1 — Info and Relationships.** Information, structure, and relationships conveyed through presentation must be programmatically determinable or available in text. Every form input must have a label that is both visible and programmatically associated.
+</Note>
+
+## The quick rule
+
+Every input needs a persistent visible label. Placeholder text is not a label — it disappears on focus, has no reliable accessibility support, and cannot be read back by screen readers once the user has started typing.
+
+## Why placeholder text fails as a label
+
+Placeholder text is used as a label substitute in a large proportion of production forms — and it fails in multiple ways:
+
+1. **It disappears on focus.** Once a user clicks into the field to type, the placeholder is gone. They cannot check what the field is for without clearing their input.
+2. **Short-term memory burden.** Users filling in long forms must remember what each field required. This is especially problematic for users with cognitive disabilities.
+3. **Contrast is unreliable.** Browsers render placeholder text at reduced opacity (typically 54% opacity in Chrome). Even a colour that passes 4.5:1 at full opacity will fail at 54% opacity.
+4. **Screen readers do not treat it as a label.** If no `<label>`, `aria-label`, or `aria-labelledby` is present, some screen readers will read the placeholder — but only before the user focuses the field. After focus, the accessible name may be empty.
+5. **It conflicts with autofill.** When a browser autofills a value, the placeholder disappears. The user cannot distinguish an autofilled field from a correctly completed one.
+
+This failure pattern appears in the [password-validation](/reference/categories/forms) antipattern: hidden password requirements that users only discover after failing — 6.4 average retries per signup attempt (Forms, High impact).
+
+## Rule 1 — Use `<label for>` or `aria-labelledby`, never `aria-label` alone
+
+`<label for>` creates both a visible label and a programmatic association. It is the most robust approach. `aria-labelledby` is appropriate when the visible label is a separate element you cannot wrap in a `<label>` tag.
+
+`aria-label` (without a visible label) hides the label from sighted users and is only appropriate when a visual label would be genuinely redundant (e.g. a search box immediately preceded by a search icon in a single-purpose search bar).
+
+<Tabs>
+  <Tab title="Bad — placeholder as label">
+    ```html
+    <!-- No label element — placeholder is the only identifier -->
+    <input
+      type="email"
+      placeholder="Email address"
+      class="border rounded px-3 py-2 w-full"
+    />
+
+    <!-- Also bad: aria-label with no visible label -->
+    <input
+      type="password"
+      aria-label="Password"
+      placeholder="Password"
+      class="border rounded px-3 py-2 w-full"
+    />
+    ```
+  </Tab>
+  <Tab title="Good — label element">
+    ```html
+    <!-- Persistent visible label, programmatically associated via for/id -->
+    <div class="flex flex-col gap-1">
+      <label for="email" class="text-sm font-medium">
+        Email address
+      </label>
+      <input
+        id="email"
+        type="email"
+        placeholder="name@example.com"
+        class="border rounded px-3 py-2 w-full"
+      />
+    </div>
+    ```
+
+    ```tsx
+    /* React equivalent */
+    function EmailInput() {
+      return (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="email" className="text-sm font-medium text-gray-900">
+            Email address
+          </label>
+          <input
+            id="email"
+            type="email"
+            placeholder="name@example.com"
+            className="border border-gray-300 rounded px-3 py-2 w-full
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          />
+        </div>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="aria-labelledby">
+    ```tsx
+    /* Use aria-labelledby when the label is a sibling element you cannot wrap */
+    function SearchField() {
+      return (
+        <div className="flex items-center gap-2">
+          <span id="search-label" className="text-sm font-medium shrink-0">
+            Search
+          </span>
+          <input
+            type="search"
+            aria-labelledby="search-label"
+            className="border rounded px-3 py-2 flex-1"
+          />
+        </div>
+      );
+    }
+
+    /* Multiple label sources: aria-labelledby can reference multiple ids */
+    function TableCellInput({ rowLabel, colLabel }: { rowLabel: string; colLabel: string }) {
+      const rowId = `row-${rowLabel}`;
+      const colId = `col-${colLabel}`;
+      return (
+        <input
+          type="number"
+          aria-labelledby={`${rowId} ${colId}`}
+          className="border rounded px-2 py-1 w-20"
+        />
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Rule 2 — Float-labels are acceptable but risky
+
+Float-labels (animated labels that start as placeholders and move above the input on focus) solve the disappearing-label problem visually. However, they introduce new risks:
+
+- **Screen reader announcement timing**: The label animates to a new position but the programmatic label must be present from the start. If implemented with pure CSS and a `<label>` element, screen readers handle it correctly. If implemented with JavaScript that swaps `placeholder` and `aria-label`, it can break.
+- **Small label size**: When floated above the field, labels are typically rendered at a small size (10–11 px). This may fail the large-text 3:1 contrast requirement and can be hard to read for users with low vision.
+- **Overlap with browser autofill**: Autofill may place text in the field without triggering the float animation, causing the label to overlap the filled value.
+
+<Steps>
+  <Step title="Use a real label element, not a placeholder">
+    The label must be a `<label>` element associated via `for`/`id`. Do not use `placeholder` as the float-label text — use a separate `<label>` element positioned with CSS.
+  </Step>
+  <Step title="Ensure the floated label has sufficient contrast">
+    Test the small floated state: the label text above the input must still meet 4.5:1 contrast against the background in the floated position.
+  </Step>
+  <Step title="Test with a screen reader">
+    Open NVDA (Windows) or VoiceOver (macOS/iOS) and navigate to the form. Tab to each field and listen for the announced label. It must be announced before the user begins typing — not only when the field is empty.
+  </Step>
+  <Step title="Handle autofill">
+    Add a CSS selector for `:autofill` to trigger the float state when a browser autofills the field — otherwise the label overlaps the autofilled text.
+
+    ```css
+    .float-label-input:autofill ~ .float-label,
+    .float-label-input:not(:placeholder-shown) ~ .float-label,
+    .float-label-input:focus ~ .float-label {
+      transform: translateY(-1.5rem) scale(0.85);
+    }
+    ```
+  </Step>
+</Steps>
+
+## Rule 3 — Mark required fields explicitly, not just with colour
+
+Using red colour alone to indicate required fields fails users who cannot distinguish colour differences. Mark required fields with both a visual indicator and a text or ARIA cue.
+
+<Tabs>
+  <Tab title="Bad — colour only">
+    ```html
+    <!-- Red border = required — invisible to colour-blind users,
+         and provides no information to screen reader users -->
+    <label for="name" style="color: #111">Name</label>
+    <input id="name" type="text" style="border: 2px solid red" />
+    ```
+  </Tab>
+  <Tab title="Good — asterisk + screen reader text">
+    ```tsx
+    function RequiredField() {
+      return (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="name" className="text-sm font-medium">
+            Full name
+            {/* Visible asterisk for sighted users */}
+            <span aria-hidden="true" className="text-red-700 ml-0.5">*</span>
+            {/* Screen reader announcement */}
+            <span className="sr-only">(required)</span>
+          </label>
+          <input
+            id="name"
+            type="text"
+            required
+            aria-required="true"
+            className="border border-gray-300 rounded px-3 py-2"
+          />
+        </div>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — required in label text">
+    ```tsx
+    /* Alternative: include "required" directly in the label text */
+    function RequiredFieldAlt() {
+      return (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="phone" className="text-sm font-medium">
+            Phone number <span className="text-gray-500 font-normal">(required)</span>
+          </label>
+          <input
+            id="phone"
+            type="tel"
+            required
+            aria-required="true"
+            className="border border-gray-300 rounded px-3 py-2"
+          />
+        </div>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+  If most fields in a form are required, consider marking the optional ones instead: "Optional" next to the few optional fields is less noisy than asterisks everywhere.
+</Tip>
+
+## Screen reader behaviour by label approach
+
+| Approach | Announced on focus? | Persists while typing? | Recommended? |
+|----------|---------------------|----------------------|-------------|
+| `<label for>` | Yes | Yes | Yes |
+| `aria-labelledby` | Yes | Yes | Yes (when label cannot wrap) |
+| `aria-label` | Yes | Yes | Only when no visible label possible |
+| `placeholder` only | Sometimes | No (clears when typing begins) | Never |
+| No label at all | Field role only | — | Never |
+
+## The password-validation antipattern
+
+The [password-validation](/reference/categories/forms) antipattern hides password requirements entirely — no label context, no upfront requirements, no inline guidance. Users discover the constraints only after failing, averaging **6.4 retry attempts** per signup. The fix is a persistent requirement list below the field:
+
+```tsx
+function PasswordField() {
+  const [password, setPassword] = useState('');
+  const requirementsId = 'password-requirements';
+
+  const requirements = [
+    { label: 'At least 8 characters', met: password.length >= 8 },
+    { label: 'One uppercase letter', met: /[A-Z]/.test(password) },
+    { label: 'One number', met: /[0-9]/.test(password) },
+  ];
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor="password" className="text-sm font-medium">
+        Password
+      </label>
+      <input
+        id="password"
+        type="password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        aria-describedby={requirementsId}
+        className="border border-gray-300 rounded px-3 py-2"
+      />
+      {/* Persistent requirements list — visible before and during entry */}
+      <ul
+        id={requirementsId}
+        className="mt-1 space-y-0.5"
+        aria-label="Password requirements"
+      >
+        {requirements.map((req) => (
+          <li
+            key={req.label}
+            className={`text-sm flex items-center gap-1 ${
+              req.met ? 'text-green-700' : 'text-gray-600'
+            }`}
+          >
+            <span aria-hidden="true">{req.met ? '✓' : '○'}</span>
+            {req.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+```
+
+## Checklist
+
+<Check>Every form input has a persistent visible `<label>` element associated via `for`/`id`.</Check>
+<Check>Placeholder text is used only for example input format hints, not as a substitute for a label.</Check>
+<Check>Required fields are indicated with both a visual cue (asterisk or text) and `aria-required="true"`.</Check>
+<Check>The required indicator is not conveyed by colour alone.</Check>
+<Check>Float-label implementations use a real `<label>` element and have been tested with a screen reader.</Check>
+<Check>Password fields show requirements before and during entry, not only after failure.</Check>
+<Check>Labels have been verified with NVDA, VoiceOver, or another screen reader — not just by reading the HTML.</Check>
+
+## Related antipatterns
+
+<CardGroup cols={2}>
+  <Card title="Password validation" icon="lock" href="/reference/categories/forms">
+    Hidden requirements, 6.4 average retries per signup. Forms, High impact.
+  </Card>
+  <Card title="Colour contrast" icon="eye" href="/guides/colour-contrast">
+    Placeholder text typically fails contrast requirements at reduced browser opacity.
+  </Card>
+</CardGroup>

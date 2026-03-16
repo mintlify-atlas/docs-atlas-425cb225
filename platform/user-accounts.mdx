@@ -1,0 +1,108 @@
+---
+title: "User Accounts"
+description: "How to register, log in, and manage your profile on Bad UI — built on Supabase Auth with SSR session handling."
+---
+
+Bad UI uses [Supabase](https://supabase.com) for authentication. Accounts are free and are required only if you want to [contribute patterns](/platform/contributing). Browsing the full library does not require an account.
+
+## Registering
+
+<Steps>
+  <Step title="Open the registration page">
+    Navigate to the **Register** page on the site. The page renders a form with email and password fields.
+  </Step>
+  <Step title="Enter your credentials">
+    Provide a valid email address and a password. Supabase enforces a minimum password length; the exact requirement is shown inline if your input does not meet it.
+  </Step>
+  <Step title="Confirm your email">
+    After submitting, Supabase sends a confirmation link to your email address. Click the link to verify your account. The link routes through `/auth/callback`, which exchanges the code for a session and redirects you to the homepage.
+
+    <Info>
+      The auth callback is handled at `app/auth/callback/` using the Supabase SSR client. The session is written to cookies at this point and will persist across page loads.
+    </Info>
+  </Step>
+  <Step title="Complete your profile">
+    After confirming your email you are redirected to your **Profile** page. Fill in any optional profile fields you want to display alongside your contributions.
+  </Step>
+</Steps>
+
+## Logging in
+
+Navigate to the **Login** page on the site. Enter your email and password. On success, Supabase issues a session cookie and you are redirected to the homepage (or the page you were trying to access before the redirect).
+
+<Warning>
+  If you navigate to a protected page without a session, the middleware at `middleware.ts` intercepts the request and redirects you to `/login`. After login, you are returned to the originally requested URL.
+</Warning>
+
+## Session management
+
+Sessions are managed server-side using `@supabase/ssr` via the Next.js middleware. The key behavior:
+
+- Sessions are stored in HTTP cookies, not `localStorage`
+- The middleware at `middleware.ts` reads the session on every request and refreshes the token if it is close to expiry
+- Server components can access the session directly via the Supabase SSR client without a client-side fetch
+- On sign-out, cookies are cleared and the user is redirected to the homepage
+
+```typescript
+// middleware.ts — simplified
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse } from 'next/server';
+
+export async function middleware(request: Request) {
+  // Creates a Supabase client scoped to the current request
+  // Refreshes the session cookie if needed
+  // Redirects unauthenticated users away from protected routes
+}
+```
+
+## Profile page
+
+The profile page lets you manage the information stored in the `public.profiles` table.
+
+### Profile fields
+
+| Field | Type | Description |
+|---|---|---|
+| `username` | `text` | URL-safe handle, unique across all users |
+| `display_name` | `text` | Human-readable name shown alongside contributions |
+| `avatar_url` | `text` | URL to a profile image |
+| `bio` | `text` | Short biography displayed on your public profile |
+| `website` | `text` | Personal or professional website URL |
+| `updated_at` | `timestamptz` | Automatically updated on every save |
+
+### Row-level security
+
+The `public.profiles` table has Supabase Row Level Security (RLS) configured so that:
+
+- **Read**: anyone can read any profile (public access)
+- **Write**: users can only update their own row, enforced by matching `auth.uid()` to `profiles.id`
+
+```sql
+-- RLS policy: users can update only their own profile
+CREATE POLICY "Users can update own profile"
+  ON public.profiles
+  FOR UPDATE
+  USING (auth.uid() = id);
+```
+
+<Note>
+  The `profiles.id` column is a foreign key to `auth.users.id`. A profile row is created automatically when a user registers via a Supabase database trigger.
+</Note>
+
+## Signing out
+
+The sign-out action is available from the navigation menu when you are logged in. It calls `supabase.auth.signOut()`, clears the session cookies, and redirects to the homepage.
+
+## Security considerations
+
+<AccordionGroup>
+  <Accordion title="Password storage">
+    Passwords are never stored by Bad UI. Supabase handles all credential storage using bcrypt hashing. Bad UI only ever handles session tokens.
+  </Accordion>
+  <Accordion title="Session tokens">
+    Session JWTs are stored in `HttpOnly` cookies, making them inaccessible to JavaScript running in the page. This protects against XSS-based session theft.
+  </Accordion>
+  <Accordion title="Email verification">
+    Email confirmation is required before an account is active. This is enforced by Supabase Auth configuration and cannot be bypassed through the UI.
+  </Accordion>
+</AccordionGroup>

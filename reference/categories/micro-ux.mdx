@@ -1,0 +1,332 @@
+---
+title: "Broken Micro-UX"
+description: "Micro-UX antipatterns: carousels with no position indicators, accordions that jump the scroll position, hover-only menus inaccessible on touch, and misaligned click targets."
+---
+
+Micro-UX antipatterns are individually small — a missing dot on a carousel, a scroll jump on accordion open — but their cumulative effect is an interface that feels unpolished and untrustworthy. Users cannot articulate why the app feels "off"; they just feel friction everywhere.
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Indicatorless Carousels" icon="circle-alert" color="#2563EB" href="#indicatorless-carousels">
+    **Medium impact.** No dots, no arrows, no count. Users do not know more slides exist.
+  </Card>
+  <Card title="Scroll-Jumping Accordions" icon="circle-alert" color="#2563EB" href="#scroll-jumping-accordions">
+    **Medium impact.** Opening an accordion panel teleports the user's scroll position. Disorienting.
+  </Card>
+  <Card title="Hover Traps" icon="triangle-alert" color="#D97706" href="#hover-traps">
+    **High impact.** Navigation menus that are hover-only. Completely inaccessible on mobile and touch devices.
+  </Card>
+  <Card title="Click Target Misalignment" icon="circle-alert" color="#2563EB" href="#click-target-misalignment">
+    **Medium impact.** The visual button and the clickable area do not overlap. Clicks miss or fall through.
+  </Card>
+</CardGroup>
+
+---
+
+## Indicatorless Carousels
+
+<Info>
+  **Medium impact** — Users do not explore content they do not know exists. Without position indicators, carousel slides after the first are effectively invisible.
+</Info>
+
+**Why it exists:** Designers remove dots and arrows to achieve a "clean" aesthetic. The result is a slideshow where 80% of the content is never seen.
+
+### What carousels need
+
+1. **Slide count indicator** — dots, numbers, or a progress bar showing current position and total
+2. **Previous/next controls** — visible on all viewport sizes
+3. **Accessible labels** — `aria-label` on controls, `aria-roledescription` on container and slides
+4. **Keyboard navigation** — arrow keys to change slides when the carousel has focus
+5. **Pause control** (for auto-advancing carousels) — WCAG 2.2.2 requires a way to pause, stop, or hide auto-updating content
+
+```tsx
+function Carousel({ slides, autoAdvance = false }: CarouselProps) {
+  const [current, setCurrent] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const intervalRef = useRef<ReturnType<typeof setInterval>>();
+
+  // Auto-advance with pause support
+  useEffect(() => {
+    if (!autoAdvance || paused) return;
+    intervalRef.current = setInterval(() => {
+      setCurrent(c => (c + 1) % slides.length);
+    }, 5000);
+    return () => clearInterval(intervalRef.current);
+  }, [autoAdvance, paused, slides.length]);
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "ArrowLeft") setCurrent(c => Math.max(0, c - 1));
+    if (e.key === "ArrowRight") setCurrent(c => Math.min(slides.length - 1, c + 1));
+  }
+
+  return (
+    <section
+      aria-roledescription="carousel"
+      aria-label="Featured items"
+      className="relative"
+      onKeyDown={handleKeyDown}
+    >
+      {/* Slide track */}
+      <div className="overflow-hidden">
+        <div
+          className="flex transition-transform duration-400"
+          style={{ transform: `translateX(-${current * 100}%)` }}
+        >
+          {slides.map((slide, i) => (
+            <div
+              key={i}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${i + 1} of ${slides.length}`}
+              aria-hidden={i !== current}
+              className="w-full shrink-0"
+            >
+              {slide}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Navigation controls */}
+      <div className="mt-4 flex items-center justify-center gap-4">
+        <button
+          onClick={() => setCurrent(c => Math.max(0, c - 1))}
+          disabled={current === 0}
+          aria-label="Previous slide"
+          className="rounded-full p-1.5 disabled:opacity-30"
+        >
+          ←
+        </button>
+
+        {/* Position indicators — REQUIRED */}
+        <div role="tablist" aria-label="Slide position" className="flex gap-2">
+          {slides.map((_, i) => (
+            <button
+              key={i}
+              role="tab"
+              aria-selected={i === current}
+              aria-label={`Go to slide ${i + 1}`}
+              onClick={() => setCurrent(i)}
+              className={`h-2 w-2 rounded-full transition-colors ${
+                i === current ? "bg-stone-900" : "bg-stone-300"
+              }`}
+            />
+          ))}
+        </div>
+
+        <button
+          onClick={() => setCurrent(c => Math.min(slides.length - 1, c + 1))}
+          disabled={current === slides.length - 1}
+          aria-label="Next slide"
+          className="rounded-full p-1.5 disabled:opacity-30"
+        >
+          →
+        </button>
+
+        {/* Pause control for auto-advancing carousels */}
+        {autoAdvance && (
+          <button
+            onClick={() => setPaused(p => !p)}
+            aria-label={paused ? "Resume slideshow" : "Pause slideshow"}
+            className="rounded-full p-1.5 text-stone-500"
+          >
+            {paused ? "▶" : "⏸"}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+```
+
+---
+
+## Scroll-Jumping Accordions
+
+<Info>
+  **Medium impact** — When an accordion opens and is taller than the viewport, the browser snaps the page to show the bottom of the newly expanded content. The user loses their place.
+</Info>
+
+**Why it exists:** Accordions are implemented with CSS `height` transitions or simple `display` toggles. No scroll management is applied. When the content is tall, the browser's default scroll behavior during layout reflow kicks in unexpectedly.
+
+### The problem
+
+The user clicks an accordion trigger at position Y=400 in the viewport. The accordion expands to 800px. The browser reflows the page. The user's viewport is now at the bottom of the expanded content, 800px below where they clicked. They have lost context.
+
+### The fix
+
+When opening an accordion, ensure the trigger stays visible in the viewport. If the expanded content is taller than the viewport, scroll so the trigger is at the top.
+
+```tsx
+function Accordion({ title, children }: AccordionProps) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  function toggle() {
+    const wasOpen = open;
+    setOpen(o => !o);
+
+    // After opening, ensure the trigger is visible
+    if (!wasOpen) {
+      requestAnimationFrame(() => {
+        triggerRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest", // scroll only if needed, not if already visible
+        });
+      });
+    }
+  }
+
+  return (
+    <div className="border-b border-stone-200">
+      <button
+        ref={triggerRef}
+        onClick={toggle}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between py-4 text-left font-medium text-stone-900"
+      >
+        {title}
+        <span
+          className={`transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        >
+          ↓
+        </span>
+      </button>
+      <div
+        className={`overflow-hidden transition-all duration-300 ${
+          open ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0"
+        }`}
+      >
+        <div className="pb-4 text-stone-600">{children}</div>
+      </div>
+    </div>
+  );
+}
+```
+
+<Note>
+  Use `block: "nearest"` in `scrollIntoView` options — this only scrolls if the element is not already visible in the viewport, preventing unnecessary scroll movement for accordions that are fully in view.
+</Note>
+
+---
+
+## Hover Traps
+
+<Warning>
+  **High impact** — Hover-only navigation menus are completely inaccessible on touch devices, which represent the majority of web traffic.
+</Warning>
+
+A hover trap is any interactive element that can only be triggered by mouse hover. Common examples:
+
+- Dropdown navigation menus that appear on `:hover` and disappear on mouse-out
+- Tooltips that are the only source of essential information
+- Edit/delete controls that only appear when the mouse hovers over a list item
+
+```css
+/* Antipattern: hover-only dropdown */
+.nav-item:hover .dropdown {
+  display: block;
+}
+/* Touch devices: hover never fires. Dropdown is inaccessible. */
+```
+
+### The fix
+
+```tsx
+// Correct: click/tap to toggle, keyboard support, touch works
+function NavItem({ label, children }: NavItemProps) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Close on outside click
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        onKeyDown={e => e.key === "Escape" && setOpen(false)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex items-center gap-1 px-3 py-2"
+      >
+        {label}
+        <span aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`}>↓</span>
+      </button>
+
+      {open && (
+        <div role="menu" className="absolute left-0 top-full z-10 min-w-48 rounded-lg border border-stone-200 bg-white shadow-lg">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+<Tip>
+  If you want hover behavior for mouse users and tap behavior for touch users, use the CSS media query `@media (hover: hover)` to apply hover styles only on devices that support hover. Do not rely on it for critical functionality.
+</Tip>
+
+---
+
+## Click Target Misalignment
+
+<Info>
+  **Medium impact** — When the visual button and the actual clickable area do not overlap, clicks miss the target unpredictably.
+</Info>
+
+This happens when:
+- A `<div>` or `<span>` has an `onClick` handler but no `cursor: pointer` or visual affordance
+- `position: absolute` is used incorrectly, shifting the visual element off its layout position
+- `z-index` issues cause overlapping elements to intercept clicks meant for elements beneath them
+- `pointer-events: none` is applied to an element and forgotten, preventing all interactions
+
+```tsx
+// Antipattern: visually positioned element with broken click area
+<div className="relative">
+  <span className="absolute -top-2 -left-2 text-xs bg-red-500 text-white rounded-full px-1">
+    3
+  </span>
+  <button onClick={openNotifications}>
+    {/* The badge overlaps the button but has no click handler */}
+    {/* Clicking the badge area does nothing */}
+    <Bell className="size-5" />
+  </button>
+</div>
+
+// Correct: badge is inside the button, entire area is clickable
+<button onClick={openNotifications} className="relative p-2" aria-label="Notifications (3 unread)">
+  <Bell className="size-5" aria-hidden="true" />
+  <span
+    aria-hidden="true" // count is in the aria-label above
+    className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white"
+  >
+    3
+  </span>
+</button>
+```
+
+### Debugging click target issues
+
+```javascript
+// Find elements where the click area does not match the visible element
+// Run in DevTools console
+document.querySelectorAll('[onclick], button, a, [role="button"]').forEach(el => {
+  const rect = el.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) {
+    console.warn('Zero-size click target:', el);
+  }
+  if (rect.width < 24 || rect.height < 24) {
+    console.warn('Sub-minimum click target:', el, `${rect.width}x${rect.height}px`);
+  }
+});
+```

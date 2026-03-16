@@ -1,0 +1,202 @@
+---
+title: "Forms"
+description: "Antipatterns in form design: late validation, hidden labels, fields that destroy input on blur, and date pickers that take 90 seconds to complete."
+---
+
+Forms are the highest-stakes UI surface. They are where users register, pay, authenticate, and configure. Form antipatterns directly convert to lost revenue and support tickets.
+
+The Forms category covers late validation, hidden labels, fields that wipe input on blur, confusing multi-step flows, and input controls that fight the user's device.
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Schizophrenic Password Validation" icon="triangle-alert" color="#D97706" href="#schizophrenic-password-validation">
+    **High impact.** Requirements only appear after the first failed submit. 6.4 average retries. 34% drop-off.
+  </Card>
+  <Card title="Birthday Date Picker from Hell" icon="circle-alert" color="#2563EB" href="#birthday-date-picker-from-hell">
+    **Medium impact.** Native `<select>` per field. Takes 90 seconds on average to complete on iOS.
+  </Card>
+</CardGroup>
+
+---
+
+## Schizophrenic Password Validation
+
+<Warning>
+  **High impact** — Major friction point. Significantly degrades user satisfaction.
+</Warning>
+
+**Stat:** 34% of users abandon the registration flow after their first failed password submission. Average of 6.4 retry attempts before success or abandonment.
+
+**Why it exists:** Password validation is added after the input field is built. The error state is the only designed state; the requirement list is never designed at all.
+
+### The problem
+
+<Tabs>
+  <Tab title="What the user sees">
+    The user types a password and submits the form. Only then does a red error message appear listing requirements that were never visible: "Must contain uppercase, a number, and a special character."
+
+    The user clears the field, guesses at a new password, and submits again. If they miss a requirement, the cycle repeats. On mobile, the keyboard obscures the error message, so the user may not even see which requirement they missed.
+  </Tab>
+  <Tab title="What it violates">
+    | Standard | Reference |
+    |---|---|
+    | WCAG | 3.3.1 — Error Identification |
+    | WCAG | 3.3.2 — Labels or Instructions |
+    | Nielsen | #9 — Help users recognize, diagnose, and recover from errors |
+    | Nielsen | #4 — Consistency and standards |
+
+    WCAG 3.3.2 explicitly requires that if input has format requirements, those requirements must be described *before* the user submits the form.
+  </Tab>
+</Tabs>
+
+### The fix
+
+Show all password requirements immediately when the field receives focus. Update each requirement's state in real time as the user types.
+
+```tsx
+type Requirement = { label: string; test: (v: string) => boolean };
+
+const requirements: Requirement[] = [
+  { label: "At least 8 characters",       test: v => v.length >= 8 },
+  { label: "One uppercase letter",         test: v => /[A-Z]/.test(v) },
+  { label: "One number",                   test: v => /[0-9]/.test(v) },
+  { label: "One special character",        test: v => /[^A-Za-z0-9]/.test(v) },
+];
+
+function PasswordField() {
+  const [value, setValue] = React.useState("");
+  const [touched, setTouched] = React.useState(false);
+
+  return (
+    <div className="space-y-3">
+      <label htmlFor="password" className="block text-sm font-medium text-stone-900">
+        Password
+      </label>
+      <input
+        id="password"
+        type="password"
+        value={value}
+        onChange={e => setValue(e.target.value)}
+        onFocus={() => setTouched(true)}
+        aria-describedby="password-requirements"
+        className="block w-full rounded-md border border-stone-300 px-3 py-2 text-base"
+      />
+      {touched && (
+        <ul id="password-requirements" className="space-y-1 text-sm" aria-live="polite">
+          {requirements.map(req => (
+            <li
+              key={req.label}
+              className={req.test(value) ? "text-green-700" : "text-stone-500"}
+            >
+              {req.test(value) ? "✓" : "◦"} {req.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+```
+
+<Tip>
+  Use `aria-live="polite"` on the requirements list so screen readers announce changes as the user types without interrupting their current action. Do not use `aria-live="assertive"` — it will interrupt every keystroke.
+</Tip>
+
+### Business impact
+
+Registration is the entry point of every SaaS funnel. A 34% abandonment rate on the password field alone represents a compounding loss — every dollar spent on acquisition is 34% less effective. At scale, resolving this pattern is among the highest-ROI engineering investments available.
+
+---
+
+## Birthday Date Picker from Hell
+
+<Info>
+  **Medium impact** — Consistent annoyance. Slows users and erodes trust.
+</Info>
+
+**Stat:** Average time to complete a native `<select>`-based date of birth input on iOS: 90 seconds. A plain `<input type="text">` with formatting guidance takes under 10 seconds.
+
+**Why it exists:** Developers reach for `<select>` because it prevents invalid input. However, the iOS scroll-wheel picker for month/day/year is dramatically slower than typing.
+
+### The problem
+
+Three separate `<select>` elements for month, day, and year require the user to open a scroll-wheel picker three times. On iOS, the scroll wheel is imprecise for large ranges (years) and requires multiple correction attempts.
+
+```tsx
+// Antipattern: three separate selects
+<div className="flex gap-2">
+  <select name="month">
+    {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+  </select>
+  <select name="day">
+    {days.map(d => <option key={d} value={d}>{d}</option>)}
+  </select>
+  <select name="year">
+    {years.map(y => <option key={y} value={y}>{y}</option>)}
+  </select>
+</div>
+```
+
+### The fix
+
+Use a single `<input type="date">` for desktop (native date picker) or a text input with `inputMode="numeric"` and an explicit format hint for mobile.
+
+```tsx
+function BirthdayField() {
+  return (
+    <div className="space-y-1">
+      <label htmlFor="dob" className="block text-sm font-medium text-stone-900">
+        Date of birth
+      </label>
+      <input
+        id="dob"
+        type="date"
+        name="dob"
+        max={new Date().toISOString().split("T")[0]}
+        aria-describedby="dob-hint"
+        className="block w-full rounded-md border border-stone-300 px-3 py-2 text-base"
+      />
+      <p id="dob-hint" className="text-xs text-stone-500">
+        Format: MM/DD/YYYY
+      </p>
+    </div>
+  );
+}
+```
+
+<Note>
+  `<input type="date">` renders a native date picker on mobile which is significantly faster than three `<select>` elements. Browser support is universal as of 2023. If you need consistent cross-browser styling, a lightweight headless date picker library is preferable to three `<select>` elements.
+</Note>
+
+## General forms best practices
+
+<AccordionGroup>
+  <Accordion title="Show labels always — never rely on placeholder text">
+    Placeholder text disappears the moment the user starts typing. Users who tab away to check something and return find a field with content but no label. The `placeholder` attribute is for example values, not labels.
+
+    ```tsx
+    // Correct: always-visible label
+    <label htmlFor="email">Email address</label>
+    <input id="email" type="email" placeholder="you@example.com" />
+    ```
+  </Accordion>
+
+  <Accordion title="Validate on blur, not on every keystroke">
+    Validating before the user has finished typing (on `onChange`) produces errors while the user is mid-input, which is disorienting. Validate on `onBlur` (when the field loses focus) and show errors inline below the field.
+
+    The exception is password strength indicators, which benefit from real-time feedback as the user builds confidence.
+  </Accordion>
+
+  <Accordion title="Never wipe valid input on blur">
+    Normalizing input (e.g., trimming whitespace, formatting phone numbers) on blur is acceptable. Clearing a field because it fails validation on blur is not — the user loses their input and must start over. Store the raw value, show the error, let the user correct it.
+  </Accordion>
+
+  <Accordion title="Mark required fields and optional fields consistently">
+    Marking every required field with a red asterisk and explaining it in a legend is the WCAG-compliant approach (3.3.2). Alternatively, mark the minority (optional fields) with "(optional)". Do not mark both.
+  </Accordion>
+
+  <Accordion title="Use appropriate input types">
+    `type="email"` triggers the email keyboard on mobile. `type="tel"` triggers the numeric keypad. `type="number"` is appropriate for quantities but not for things like credit card numbers (use `inputMode="numeric"` on a `type="text"` field instead, to avoid browser increment/decrement controls).
+  </Accordion>
+</AccordionGroup>

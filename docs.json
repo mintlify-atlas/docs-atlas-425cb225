@@ -1,122 +1,103 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Bad UI",
+  "theme": "willow",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#7c7c7c",
+    "light": "#070707",
+    "dark": "#c4c4c4"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/86ecbf31-4bee-426a-a198-fa97a033396c.png",
+  "logo": {
+    "light": "https://media.brand.dev/1f1e4836-c9b0-4d21-a221-1411146261a9.svg",
+    "dark": "https://media.brand.dev/862e10d4-beb2-49d1-91ee-e52387c286bd.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/jaanque/badui"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/jaanque/badui"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Core Features",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "features/antipattern-library",
+              "features/categories",
+              "features/improvement-guides",
+              "features/tools-resources"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Using the Platform",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
-            ]
-          },
-          {
-            "group": "Writing content",
-            "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
-            ]
-          },
-          {
-            "group": "AI tools",
-            "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "platform/browsing-patterns",
+              "platform/user-accounts",
+              "platform/contributing"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "Antipattern Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Overview",
+            "pages": ["reference/overview", "reference/impact-levels"]
+          },
+          {
+            "group": "Categories",
             "pages": [
-              "api-reference/introduction"
+              "reference/categories/forms",
+              "reference/categories/navigation",
+              "reference/categories/accessibility",
+              "reference/categories/mobile",
+              "reference/categories/feedback",
+              "reference/categories/layout",
+              "reference/categories/typography",
+              "reference/categories/dark-patterns",
+              "reference/categories/loading",
+              "reference/categories/control-theatre",
+              "reference/categories/notifications",
+              "reference/categories/micro-ux"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Improvement Guides",
+        "groups": [
+          {
+            "group": "Accessibility",
+            "pages": [
+              "guides/colour-contrast",
+              "guides/keyboard-navigation",
+              "guides/touch-targets",
+              "guides/form-labels"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "UX Best Practices",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "guides/error-handling",
+              "guides/loading-states"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

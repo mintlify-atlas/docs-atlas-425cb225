@@ -1,0 +1,238 @@
+---
+title: "Layout & Spacing"
+description: "Layout antipatterns: flat visual hierarchy that makes nothing scannable, chaotic alignment that destroys grid cohesion, and oppressive content density that overwhelms users."
+---
+
+Layout antipatterns do not break interfaces in obvious ways — they degrade them. A flat visual hierarchy means users cannot find what they need. Chaotic alignment signals carelessness. Oppressive density exhausts users before they complete tasks.
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Flat Visual Hierarchy" icon="circle-alert" color="#2563EB" href="#flat-visual-hierarchy">
+    **Medium impact.** Every element is the same visual weight. Nothing is primary. Scanning is impossible.
+  </Card>
+  <Card title="Chaotic Alignment" icon="circle-alert" color="#2563EB" href="#chaotic-alignment">
+    **Medium impact.** Each section uses a different grid. Edges don't align. The page looks broken.
+  </Card>
+  <Card title="Oppressive Density" icon="circle-alert" color="#2563EB" href="#oppressive-density">
+    **Medium impact.** No whitespace. Every pixel filled. Users feel overwhelmed and cannot distinguish sections.
+  </Card>
+</CardGroup>
+
+---
+
+## Flat Visual Hierarchy
+
+<Info>
+  **Medium impact** — Without clear visual hierarchy, users cannot determine where to look first or what the most important action is.
+</Info>
+
+**Why it exists:** Teams add features over time without a global design system. Each component is designed in isolation. When assembled, all elements compete at the same visual weight.
+
+### The problem
+
+When headings, body text, buttons, labels, and metadata all appear at roughly the same font size and weight, the user's eye has no entry point. There is no primary action, no secondary information, and no tertiary detail. Everything is equally loud, so effectively everything is quiet.
+
+```tsx
+// Antipattern: everything the same size and weight
+<div className="p-4">
+  <p className="text-sm">Product Dashboard</p>
+  <p className="text-sm">Configure your workspace settings below.</p>
+  <p className="text-sm">Members: 12</p>
+  <p className="text-sm">Storage used: 4.2 GB</p>
+  <button className="text-sm border px-2 py-1">Invite member</button>
+  <button className="text-sm border px-2 py-1">Export data</button>
+</div>
+```
+
+### The fix
+
+Establish a typographic scale and use it consistently. Primary headings, body text, labels, and metadata should each occupy a distinct tier.
+
+```tsx
+// Correct: clear three-tier hierarchy
+<div className="p-6">
+  {/* Tier 1: page heading */}
+  <h1 className="text-2xl font-semibold text-stone-900">
+    Product Dashboard
+  </h1>
+
+  {/* Tier 2: supporting text */}
+  <p className="mt-1 text-base text-stone-600">
+    Configure your workspace settings below.
+  </p>
+
+  {/* Tier 3: metadata */}
+  <dl className="mt-4 flex gap-6 text-sm text-stone-500">
+    <div><dt className="inline">Members: </dt><dd className="inline font-medium text-stone-700">12</dd></div>
+    <div><dt className="inline">Storage: </dt><dd className="inline font-medium text-stone-700">4.2 GB</dd></div>
+  </dl>
+
+  {/* Actions: clearly separated and weighted */}
+  <div className="mt-6 flex gap-3">
+    <button className="rounded bg-stone-900 px-4 py-2 text-sm font-medium text-white">
+      Invite member
+    </button>
+    <button className="rounded border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700">
+      Export data
+    </button>
+  </div>
+</div>
+```
+
+<Tip>
+  The simplest rule for visual hierarchy: you should be able to list every element on the page in order of importance, and a user with no context should be able to rank them the same way after a 3-second glance.
+</Tip>
+
+---
+
+## Chaotic Alignment
+
+<Info>
+  **Medium impact** — Misaligned elements signal disorder and make the page feel broken, even when all content is present and correct.
+</Info>
+
+**Why it exists:** Different developers implement different sections using different container widths and padding values. There is no enforced layout grid.
+
+### The problem
+
+```tsx
+// Antipattern: inconsistent container widths and padding
+<section className="px-6 max-w-[900px]">
+  <h2>Features</h2>
+</section>
+<section className="px-10 max-w-[1100px]">
+  <h2>Pricing</h2>
+</section>
+<section className="px-4 max-w-[800px] mx-auto">
+  <h2>FAQ</h2>
+</section>
+```
+
+Each section has a different max-width and different padding. Left edges of headings do not align across sections.
+
+### The fix
+
+Define a single layout container component and use it everywhere:
+
+```tsx
+// layout/Container.tsx — single source of truth for page width
+function Container({ children, className }: ContainerProps) {
+  return (
+    <div className={`mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8 ${className ?? ""}`}>
+      {children}
+    </div>
+  );
+}
+
+// Every section uses the same container
+<section>
+  <Container>
+    <h2>Features</h2>
+  </Container>
+</section>
+<section>
+  <Container>
+    <h2>Pricing</h2>
+  </Container>
+</section>
+```
+
+For grid layouts, define spacing tokens and avoid ad-hoc values:
+
+```tsx
+// tailwind.config.ts — spacing scale
+module.exports = {
+  theme: {
+    extend: {
+      spacing: {
+        section: "5rem",    // 80px between major sections
+        block: "2.5rem",    // 40px between content blocks
+        element: "1rem",    // 16px between elements
+      }
+    }
+  }
+};
+```
+
+---
+
+## Oppressive Density
+
+<Info>
+  **Medium impact** — Zero whitespace makes it impossible to distinguish sections and exhausts users' attention budgets quickly.
+</Info>
+
+**Why it exists:** Product teams want to show maximum information per screen. The result is a wall of content where everything is equally urgent and nothing stands out.
+
+### The problem
+
+```tsx
+// Antipattern: no breathing room
+<div>
+  <h2>Account Settings</h2>
+  <label>Name</label><input />
+  <label>Email</label><input />
+  <label>Password</label><input />
+  <h2>Notifications</h2>
+  <label><input type="checkbox" /> Email alerts</label>
+  <label><input type="checkbox" /> SMS alerts</label>
+  <button>Save all changes</button>
+</div>
+```
+
+### The fix
+
+```tsx
+// Correct: sectioned layout with clear breathing room
+<div className="space-y-10">
+  <section>
+    <h2 className="text-lg font-semibold text-stone-900">Account Settings</h2>
+    <p className="mt-1 text-sm text-stone-500">Update your personal information.</p>
+    <div className="mt-6 space-y-4">
+      <FormField label="Name" name="name" />
+      <FormField label="Email" name="email" type="email" />
+      <FormField label="Password" name="password" type="password" />
+    </div>
+  </section>
+
+  <div className="border-t border-stone-200" />
+
+  <section>
+    <h2 className="text-lg font-semibold text-stone-900">Notifications</h2>
+    <p className="mt-1 text-sm text-stone-500">Choose how you hear from us.</p>
+    <div className="mt-6 space-y-3">
+      <Checkbox label="Email alerts" name="email_alerts" />
+      <Checkbox label="SMS alerts" name="sms_alerts" />
+    </div>
+  </section>
+
+  <div className="flex justify-end pt-4">
+    <button className="rounded bg-stone-900 px-6 py-2 text-sm font-medium text-white">
+      Save changes
+    </button>
+  </div>
+</div>
+```
+
+## Layout best practices
+
+<AccordionGroup>
+  <Accordion title="The 8-point grid system">
+    All spacing, sizing, and positioning values should be multiples of 8 (or 4 for finer increments). This creates visual rhythm and makes designs easier to implement consistently.
+
+    Common values: 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96px.
+
+    In Tailwind, these correspond to: `p-1`, `p-2`, `p-3`, `p-4`, `p-6`, `p-8`, `p-10`, `p-12`, `p-16`, `p-20`, `p-24`.
+  </Accordion>
+
+  <Accordion title="Proximity principle">
+    Related elements should be closer together than unrelated elements. Labels and their inputs should be adjacent. A section heading should be closer to its content than to the preceding section's content.
+
+    If you have `margin-bottom: 32px` below a heading and `margin-top: 32px` above the next section, the heading is equidistant from both — it does not read as belonging to the content below it.
+  </Accordion>
+
+  <Accordion title="Maximum content width">
+    Long lines of text are harder to read. Optimal line length for body text is 60–75 characters (roughly `max-w-prose` in Tailwind). Full-width text blocks on large monitors are a reading accessibility issue.
+  </Accordion>
+</AccordionGroup>

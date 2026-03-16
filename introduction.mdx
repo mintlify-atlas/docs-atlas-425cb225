@@ -1,0 +1,66 @@
+---
+title: "Introduction"
+description: "Bad UI is a research-backed catalog of UI antipatterns — every entry is mapped to WCAG 2.1 criteria and Nielsen's heuristics, and includes a production-ready code fix."
+---
+
+## What is Bad UI?
+
+Bad UI is a professional reference library documenting over 120 UI antipatterns that harm usability, accessibility, and conversion rates. Each entry is backed by research, quantified by business impact, and paired with a concrete code fix you can apply immediately.
+
+The catalog is organized into **12 structured categories** — from Forms and Navigation to Dark Patterns and Accessibility violations. Every antipattern includes:
+
+- A clear description of what makes it problematic
+- The WCAG 2.1 criteria it violates
+- The Nielsen heuristic it breaks
+- Real user quotes from usability testing
+- Business impact data (bounce rates, abandonment, lost revenue)
+- A production-ready code fix in React / Tailwind / HTML
+
+<CardGroup cols={2}>
+  <Card title="Browse the Library" icon="books" href="/quickstart">
+    Get started exploring antipatterns and improvement guides
+  </Card>
+  <Card title="Antipattern Reference" icon="triangle-exclamation" href="/reference/overview">
+    Jump directly into the full catalog organized by category
+  </Card>
+  <Card title="Improvement Guides" icon="circle-check" href="/guides/colour-contrast">
+    Six foundational practices mapped to WCAG 2.1
+  </Card>
+  <Card title="Tools & Resources" icon="wrench" href="/features/tools-resources">
+    Free tools our editors use every day
+  </Card>
+</CardGroup>
+
+## Why this exists
+
+The cost of bad UI is measurable. A 1.9:1 contrast ratio costs you 45% of users over 50. A subscription cancellation labyrinth with 6 guilt-tripping screens creates 40% lower likelihood of return. Swapped confirm/destructive buttons cause a 23% accidental deletion rate.
+
+Bad UI catalogs these patterns so that product teams, developers, and designers can recognize them, understand their impact, and fix them before they ship.
+
+## How it's organized
+
+<AccordionGroup>
+  <Accordion title="12 antipattern categories">
+    Patterns are grouped into 12 categories: Forms, Navigation, Accessibility, Responsive & Mobile, Feedback & States, Layout & Spacing, Typography, Dark Patterns, Loading & Timeouts, Control Theatre, Notification Spam, and Broken Micro-UX.
+  </Accordion>
+  <Accordion title="Impact severity levels">
+    Every pattern is rated Critical, High, Medium, or Low based on its measurable effect on usability and conversion. Critical patterns are severe roadblocks; Low patterns are polish issues.
+  </Accordion>
+  <Accordion title="WCAG & Nielsen references">
+    Each entry maps to specific WCAG 2.1 success criteria and Nielsen's 10 usability heuristics, giving you a standards-backed rationale for every fix.
+  </Accordion>
+  <Accordion title="Production-ready code fixes">
+    Code fixes are written in React with Tailwind CSS — the most common frontend stack. They show the minimal change needed to correct the pattern, not a full rewrite.
+  </Accordion>
+</AccordionGroup>
+
+## Who should use this
+
+- **Frontend developers** looking for a reference when reviewing PRs or building components
+- **Product designers** needing evidence-based arguments for accessibility improvements
+- **UX researchers** documenting usability issues found in testing
+- **Engineering leads** building accessibility review checklists
+
+<Note>
+  Bad UI documents anti-patterns — things you should **not** do. Every entry includes the correct approach, so the catalog doubles as a positive reference for best practices.
+</Note>

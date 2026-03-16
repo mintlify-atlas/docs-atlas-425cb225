@@ -1,0 +1,235 @@
+---
+title: "Navigation"
+description: "Navigation antipatterns: scroll hijacking that breaks the page scrolling contract, infinite scroll that makes the footer structurally unreachable, and hamburger menus that hide critical functionality."
+---
+
+Navigation antipatterns break the fundamental contract between the user and the browser. When users cannot scroll, cannot reach the footer, or cannot find primary actions, they leave. Navigation is not decoration — it is the map.
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Scroll Hijacking Hero" icon="triangle-alert" color="#D97706" href="#scroll-hijacking-hero">
+    **High impact.** Scrolling the wheel moves a lateral carousel instead of the page. Users abandon within 4 seconds.
+  </Card>
+  <Card title="Infinite Scroll Footer Trap" icon="circle-alert" color="#2563EB" href="#infinite-scroll-footer-trap">
+    **Medium impact.** The footer is structurally unreachable. Every approach triggers 20 new items loading above it.
+  </Card>
+</CardGroup>
+
+---
+
+## Scroll Hijacking Hero
+
+<Warning>
+  **High impact** — Major friction point. Significantly degrades user satisfaction.
+</Warning>
+
+**Stat:** Users who encounter scroll hijacking abandon the page within 4 seconds at a rate 3× higher than baseline. The pattern is consistently ranked among the most-hated web interactions in usability studies.
+
+**Why it exists:** Marketing teams request "immersive" hero experiences. Developers implement horizontal carousels that intercept the scroll wheel to create a lateral slide effect — without providing any alternative scroll path.
+
+### The problem
+
+The user arrives on the page and scrolls down — the most fundamental navigation gesture on the web. Instead of moving down the page, the viewport stays fixed and a carousel slides left. The user has lost their scrolling agency. There is no obvious way to exit the carousel and continue down the page.
+
+<Tabs>
+  <Tab title="What the user experiences">
+    1. User scrolls down with trackpad or mouse wheel.
+    2. The page does not scroll. A carousel slides to the next slide.
+    3. User scrolls again — another slide. Still not moving down.
+    4. User realizes they are trapped in the carousel.
+    5. User looks for a way out — there are no visible next/previous controls on desktop.
+    6. User hits the browser back button and leaves.
+  </Tab>
+  <Tab title="What it violates">
+    | Standard | Reference |
+    |---|---|
+    | Nielsen | #1 — Visibility of system status |
+    | Nielsen | #4 — Consistency and standards |
+    | WCAG | 2.1.1 — Keyboard (the scroll key must scroll the page) |
+    | WCAG | 2.5.1 — Pointer Gestures |
+
+    WCAG 2.1.1 requires that all functionality be operable via keyboard. Intercepting the scroll key for carousel navigation — without a keyboard escape path that restores page scrolling — fails this criterion.
+  </Tab>
+</Tabs>
+
+### The fix
+
+Never intercept the vertical scroll event for horizontal navigation. Use explicit carousel controls (arrows, dots, swipe gestures on touch) instead.
+
+```tsx
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+
+function HeroCarousel({ slides }: { slides: React.ReactNode[] }) {
+  const [current, setCurrent] = useState(0);
+
+  return (
+    <section className="relative overflow-hidden" aria-roledescription="carousel" aria-label="Featured content">
+      <div
+        className="flex transition-transform duration-500"
+        style={{ transform: `translateX(-${current * 100}%)` }}
+      >
+        {slides.map((slide, i) => (
+          <div
+            key={i}
+            className="w-full shrink-0"
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`Slide ${i + 1} of ${slides.length}`}
+          >
+            {slide}
+          </div>
+        ))}
+      </div>
+
+      {/* Explicit controls — never scroll interception */}
+      <button
+        onClick={() => setCurrent(c => Math.max(0, c - 1))}
+        className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 shadow"
+        aria-label="Previous slide"
+      >
+        <ChevronLeft className="size-5" />
+      </button>
+      <button
+        onClick={() => setCurrent(c => Math.min(slides.length - 1, c + 1))}
+        className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 shadow"
+        aria-label="Next slide"
+      >
+        <ChevronRight className="size-5" />
+      </button>
+
+      {/* Slide indicators */}
+      <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2" role="tablist">
+        {slides.map((_, i) => (
+          <button
+            key={i}
+            role="tab"
+            aria-selected={i === current}
+            onClick={() => setCurrent(i)}
+            className={`h-2 w-2 rounded-full ${
+              i === current ? "bg-white" : "bg-white/40"
+            }`}
+            aria-label={`Go to slide ${i + 1}`}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+```
+
+<Tip>
+  Add `aria-roledescription="carousel"` on the container and `aria-roledescription="slide"` on each slide panel. This gives screen reader users the context that this is a carousel, not a static content region.
+</Tip>
+
+---
+
+## Infinite Scroll Footer Trap
+
+<Info>
+  **Medium impact** — Consistent annoyance. Slows users and erodes trust.
+</Info>
+
+**Stat:** In usability testing, 100% of participants attempting to reach the footer of an infinite-scroll feed require multiple attempts or give up. Footer links (privacy policy, contact, support) become effectively inaccessible.
+
+**Why it exists:** Infinite scroll is implemented with a simple "load more when near bottom" threshold, without accounting for the fact that the footer lives at the bottom.
+
+### The problem
+
+As the user scrolls toward the footer, the intersection observer fires at the bottom threshold and loads 20 new items above the footer, pushing it further down. The user can never reach it.
+
+```tsx
+// Antipattern: sentinel positioned too close to footer
+useEffect(() => {
+  const observer = new IntersectionObserver(entries => {
+    if (entries[0].isIntersecting) loadMoreItems();
+  });
+  // sentinel div is immediately above the footer
+  if (sentinelRef.current) observer.observe(sentinelRef.current);
+}, []);
+```
+
+### The fix
+
+Place the intersection observer sentinel well above the footer, or use a "Load more" button instead of automatic loading near the page bottom. Also ensure the footer is always reachable via direct navigation.
+
+```tsx
+function InfiniteList({ items, onLoadMore, hasMore }: Props) {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries[0].isIntersecting && hasMore) onLoadMore();
+      },
+      // rootMargin: trigger 600px before reaching the sentinel,
+      // giving the footer plenty of breathing room
+      { rootMargin: "600px 0px 0px 0px" }
+    );
+    if (sentinelRef.current) observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, onLoadMore]);
+
+  return (
+    <>
+      <ul>
+        {items.map(item => <li key={item.id}>{item.content}</li>)}
+      </ul>
+
+      {/* sentinel lives well above the footer */}
+      <div ref={sentinelRef} aria-hidden="true" />
+
+      {!hasMore && (
+        <p className="py-8 text-center text-sm text-stone-500">
+          You've reached the end.
+        </p>
+      )}
+    </>
+  );
+}
+```
+
+<Note>
+  For content where the footer is genuinely important (e.g., legal pages, contact information), consider a "Back to top" floating button and ensure footer links are also present in the site header or a secondary navigation.
+</Note>
+
+## General navigation best practices
+
+<AccordionGroup>
+  <Accordion title="Hamburger menus on desktop hide critical functionality">
+    Navigation hidden behind a hamburger icon on desktop requires an extra click for every destination. If your navigation has more than 5 items, consider progressive disclosure with a visible primary nav and a secondary overflow menu — not a full hamburger.
+
+    Reserve hamburger menus for mobile viewports where screen real estate genuinely cannot accommodate full navigation.
+  </Accordion>
+
+  <Accordion title="Breadcrumbs must reflect the actual URL hierarchy">
+    Breadcrumbs that show the user's journey rather than the URL path (e.g., dynamically generated from session history) create disorientation when users share links or navigate directly. Breadcrumbs should always map to the URL structure.
+
+    ```tsx
+    // schema.org BreadcrumbList for SEO + accessibility
+    <nav aria-label="Breadcrumb">
+      <ol className="flex items-center gap-1 text-sm text-stone-500">
+        <li><a href="/">Home</a></li>
+        <li aria-hidden="true">/</li>
+        <li><a href="/catalog">Catalog</a></li>
+        <li aria-hidden="true">/</li>
+        <li aria-current="page">Forms</li>
+      </ol>
+    </nav>
+    ```
+  </Accordion>
+
+  <Accordion title="Skip navigation links are required for keyboard users">
+    Keyboard users must tab through every navigation item on every page unless a skip link is provided. Add a visually hidden "Skip to main content" link as the very first focusable element on the page.
+
+    ```tsx
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:shadow-lg"
+    >
+      Skip to main content
+    </a>
+    ```
+  </Accordion>
+</AccordionGroup>

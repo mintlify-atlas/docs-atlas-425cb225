@@ -1,0 +1,174 @@
+---
+title: "Contributing Patterns"
+description: "How to submit new antipatterns to the Bad UI catalog — what information is required, how the review process works, and what makes a strong submission."
+---
+
+The Bad UI catalog grows through community contributions. The **ContributeCTA** section on the homepage links to the contribution form, which is available to any registered user.
+
+<Info>
+  You need a [user account](/platform/user-accounts) to submit a pattern. Browsing the library does not require an account.
+</Info>
+
+## What to contribute
+
+A strong contribution is a pattern you have encountered in a real product — something that caused you (or a user you observed) genuine friction, confusion, or harm. The catalog prioritizes:
+
+- Patterns with a clear, documented violation of a WCAG criterion or Nielsen heuristic
+- Patterns where the bad and good states can be shown with a concrete code example
+- Patterns backed by a stat, research citation, or quantified business impact
+
+<Note>
+  Patterns do not need to be technically complex. A well-documented instance of a placeholder used as the sole form label (WCAG 1.3.1) is more useful than a vague description of "bad UX."
+</Note>
+
+## Required information
+
+Each submission maps directly to fields in the `public.antipatterns` table. Required fields are marked with an asterisk.
+
+<AccordionGroup>
+  <Accordion title="title *" icon="heading">
+    A concise, specific name for the antipattern. Use a descriptive noun phrase rather than a generic label.
+
+    - Good: "Subscription Cancellation Labyrinth"
+    - Avoid: "Bad cancel button"
+  </Accordion>
+  <Accordion title="slug *" icon="link">
+    A URL-safe identifier derived from the title. Use lowercase kebab-case. This becomes the URL at `/antipatterns/[slug]`.
+
+    - Example: `subscription-cancellation-labyrinth`
+  </Accordion>
+  <Accordion title="category *" icon="folder">
+    One of the 12 top-level categories. See [Pattern Categories](/features/categories) for the full list and descriptions.
+
+    Valid values: `Forms`, `Navigation`, `Accessibility`, `Responsive & Mobile`, `Feedback & States`, `Layout & Spacing`, `Typography`, `Dark Patterns`, `Loading & Timeouts`, `Control Theatre`, `Notification Spam`, `Broken Micro-UX`
+  </Accordion>
+  <Accordion title="impact *" icon="triangle-exclamation">
+    The severity of the pattern.
+
+    | Level | Criteria |
+    |---|---|
+    | `Critical` | Blocks task completion, causes data loss, or creates legal/compliance exposure |
+    | `High` | Significantly degrades the experience for a large user segment |
+    | `Medium` | Noticeable friction; workarounds exist |
+    | `Low` | Minor annoyance; limited user impact |
+  </Accordion>
+  <Accordion title="excerpt *" icon="align-left">
+    A single sentence (max ~160 characters) describing the problem. This appears on library cards and in search results.
+
+    Example: "A password field that shows different validation rules depending on whether you are creating or confirming the password."
+  </Accordion>
+  <Accordion title="why *" icon="circle-question">
+    A paragraph explaining the root cause and the cognitive, perceptual, or accessibility mechanism being violated. Write for a developer or designer who needs to understand *why* this is harmful, not just that it is.
+  </Accordion>
+  <Accordion title="bad_description *" icon="xmark">
+    A description of what the broken UI does, from the user's perspective. Focus on the interaction sequence and where it breaks down.
+  </Accordion>
+  <Accordion title="good_description *" icon="check">
+    A description of the corrected behavior for direct comparison with `bad_description`.
+  </Accordion>
+</AccordionGroup>
+
+## Recommended information
+
+These fields are not strictly required but significantly increase the usefulness of a submission:
+
+<AccordionGroup>
+  <Accordion title="wcag_refs" icon="book">
+    An array of WCAG 2.1 success criteria IDs that the pattern violates.
+
+    ```typescript
+    wcag_refs: ["1.4.3", "1.4.6"]
+    ```
+
+    Reference the [WCAG 2.1 Quick Reference](https://www.w3.org/WAI/WCAG21/quickref/) to find the correct criterion number. Include the level (A, AA, AAA) in your submission notes if relevant.
+  </Accordion>
+  <Accordion title="nielsen_refs" icon="graduation-cap">
+    An array of Nielsen heuristic references for patterns not directly covered by WCAG.
+
+    ```typescript
+    nielsen_refs: ["#9 Help users recognize, diagnose, and recover from errors"]
+    ```
+  </Accordion>
+  <Accordion title="code_fix" icon="code">
+    A working code snippet showing the corrected implementation. Use TypeScript/React to match the project's tech stack (Next.js 16, React 19, Tailwind CSS v4).
+
+    Keep the fix minimal and focused — show only the change needed, not a full component rewrite. Use correct language tags in your submission.
+
+    ```tsx
+    // Example: correct form label association
+    <label htmlFor="password">Password</label>
+    <input
+      id="password"
+      type="password"
+      autoComplete="current-password"
+    />
+    ```
+  </Accordion>
+  <Accordion title="business_impact" icon="chart-line">
+    The downstream consequence for the product: conversion rate impact, support ticket volume, churn risk, or legal exposure. Cite a source (Baymard Institute, Nielsen Norman Group, internal research) where possible.
+  </Accordion>
+  <Accordion title="user_story / stat_line" icon="chart-bar">
+    A quantified real-world impact statement. A single sentence with a number is ideal.
+
+    Example: "41% of users abandon a checkout flow when they encounter a mandatory account creation step."
+  </Accordion>
+  <Accordion title="pro_tip" icon="lightbulb">
+    An expert recommendation for going beyond the minimum fix. This might point to a library, a design system pattern, a testing technique, or a related pattern to address at the same time.
+  </Accordion>
+  <Accordion title="cover_url" icon="image">
+    A URL to an image illustrating the antipattern. Screenshots of real products are acceptable if identifying information (brand, logo) is removed. Diagrams and annotated mockups are preferred.
+  </Accordion>
+</AccordionGroup>
+
+## Full data model reference
+
+For reference, here is the complete `DbAntipattern` interface that your submission will populate:
+
+```typescript
+export interface DbAntipattern {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  impact: "Critical" | "High" | "Medium" | "Low";
+  cover_url: string | null;
+  wcag_refs?: string[];
+  nielsen_refs?: string[];
+  code_fix?: string | null;
+  stat_line?: string | null;
+  why?: string | null;
+  bad_description?: string | null;
+  good_description?: string | null;
+  business_impact?: string | null;
+  pro_tip?: string | null;
+  user_story?: string | null;
+}
+```
+
+## Submission and review
+
+<Steps>
+  <Step title="Fill in the contribution form">
+    The ContributeCTA section on the homepage links to the contribution form. Complete all required fields and as many optional fields as you can.
+  </Step>
+  <Step title="Submit for review">
+    Submissions are stored with `published = false` until reviewed. You will not see your pattern in the public library immediately.
+  </Step>
+  <Step title="Review process">
+    The Bad UI team reviews submissions for accuracy, completeness, and adherence to the catalog's standards. Reviewers may reach out via email to request additional detail or a code fix.
+  </Step>
+  <Step title="Publication">
+    Once approved, the pattern's `published` flag is set to `true` in the `public.antipatterns` table and it becomes visible in the library.
+  </Step>
+</Steps>
+
+## Contribution standards
+
+<Warning>
+  Do not submit patterns that call out a specific product by name or include identifiable screenshots without permission. Generalize the pattern to the behavior, not the brand.
+</Warning>
+
+<Tip>
+  The strongest submissions combine all four elements: a concrete `bad_description` + `good_description` pair, a `code_fix`, a WCAG or Nielsen reference, and a quantified `stat_line`. Patterns with all four are prioritized in the review queue.
+</Tip>

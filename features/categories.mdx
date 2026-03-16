@@ -1,0 +1,162 @@
+---
+title: "Pattern Categories"
+description: "The 12 top-level categories that organize every antipattern in the Bad UI catalog, from Forms and Accessibility to Dark Patterns and Control Theatre."
+---
+
+Every antipattern in the Bad UI library is assigned to one of 12 categories. Categories group patterns by the part of the UI they affect, making it easier to audit a specific surface area of your product.
+
+<CardGroup cols={2}>
+  <Card title="Forms" icon="rectangle-list">
+    Late validation, hidden labels, fields that wipe input on blur.
+
+    Examples: Schizophrenic Password Validation, Birthday Date Picker from Hell
+  </Card>
+  <Card title="Navigation" icon="compass">
+    Hamburger menus hiding 90% of the app, broken breadcrumbs.
+
+    Examples: Scroll Hijacking Hero, Infinite Scroll Footer Trap
+  </Card>
+  <Card title="Accessibility" icon="universal-access">
+    1.9:1 contrast ratios, focus traps, missing ARIA, keyboard-hostile UX.
+
+    Examples: Insufficient Text Contrast
+  </Card>
+  <Card title="Responsive & Mobile" icon="mobile">
+    8px tap targets, horizontal overflow, 9px fonts on small screens.
+  </Card>
+  <Card title="Feedback & States" icon="bell">
+    Silent success, spinnerless loading, vague "Something went wrong" errors.
+
+    Examples: Swapped Confirm / Destructive Buttons, Ephemeral Toast Errors
+  </Card>
+  <Card title="Layout & Spacing" icon="table-columns">
+    Flat visual hierarchy, chaotic alignment, oppressive density.
+  </Card>
+  <Card title="Typography" icon="font">
+    11px body text, line-height 1.0, widows and orphans everywhere.
+  </Card>
+  <Card title="Dark Patterns" icon="mask">
+    Roach motels, shame-confirming dialogs, hidden checkout costs.
+
+    Examples: The Invisible Close Button, Subscription Cancellation Labyrinth
+  </Card>
+  <Card title="Loading & Timeouts" icon="clock">
+    Silent timeouts, no state persistence after refresh, 5-second splashes.
+  </Card>
+  <Card title="Control Theatre" icon="ban">
+    Blocked paste in password fields, right-click disabled.
+  </Card>
+  <Card title="Notification Spam" icon="envelope">
+    Newsletter popup 0.3s after load, geolocation request with zero context.
+  </Card>
+  <Card title="Broken Micro-UX" icon="puzzle-piece">
+    Indicatorless carousels, scroll-jumping accordions, hover traps.
+  </Card>
+</CardGroup>
+
+## Category descriptions
+
+<AccordionGroup>
+  <Accordion title="Forms" icon="rectangle-list">
+    Form antipatterns are among the highest-impact category for conversion. They include:
+
+    - **Late validation** — showing errors only after submit rather than inline
+    - **Hidden labels** — using placeholder text as the only label, which disappears on focus
+    - **Input wiping on blur** — clearing a field when the user moves focus away, destroying entered data
+    - **Schizophrenic validation rules** — password requirements that change between the creation and confirmation step
+    - **Date picker UX** — requiring users to scroll month-by-month through a native picker to enter a year-of-birth from the 1980s
+  </Accordion>
+  <Accordion title="Navigation" icon="compass">
+    Navigation antipatterns make it hard to find content or understand where you are:
+
+    - **Hamburger menus** that collapse the entire app navigation into a single icon, removing wayfinding cues
+    - **Broken breadcrumbs** that do not reflect the actual page hierarchy
+    - **Scroll hijacking** that intercepts native scroll events and substitutes a custom animation, disorienting users
+    - **Infinite scroll footer traps** that load new content faster than the user can reach the footer, making it permanently inaccessible
+  </Accordion>
+  <Accordion title="Accessibility" icon="universal-access">
+    Accessibility antipatterns disproportionately affect users with visual, motor, or cognitive disabilities:
+
+    - **Insufficient contrast** — text at 1.9:1 instead of the WCAG 1.4.3 minimum of 4.5:1 for normal text
+    - **Focus traps** — keyboard focus locked inside a modal with no way out other than mouse interaction
+    - **Missing ARIA** — interactive components with no accessible name or role
+    - **Keyboard-hostile UX** — critical actions reachable only via mouse hover, with no keyboard equivalent
+  </Accordion>
+  <Accordion title="Responsive & Mobile" icon="mobile">
+    Mobile antipatterns create unusable experiences on small screens:
+
+    - **Undersized tap targets** — interactive elements smaller than the WCAG 2.5.5 recommended 44×44px
+    - **Horizontal overflow** — content wider than the viewport, forcing horizontal scrolling
+    - **Sub-10px font sizes** — text at 9px that is unreadable without zooming, particularly on retina displays
+  </Accordion>
+  <Accordion title="Feedback & States" icon="bell">
+    Feedback antipatterns leave users uncertain about the result of their actions:
+
+    - **Silent success** — a form submits with no confirmation, no redirect, and no visible acknowledgment
+    - **Spinnerless loading** — async operations with no loading indicator, making the UI appear frozen
+    - **Vague error messages** — "Something went wrong" with no actionable detail
+    - **Swapped confirm/destructive buttons** — placing the destructive action (Delete, Cancel) in the primary button position
+  </Accordion>
+  <Accordion title="Layout & Spacing" icon="table-columns">
+    Layout antipatterns make content hard to parse:
+
+    - **Flat visual hierarchy** — all text at the same size and weight, making headings indistinguishable from body copy
+    - **Chaotic alignment** — elements that do not share a grid, creating a visually noisy layout
+    - **Oppressive density** — insufficient whitespace between elements, increasing cognitive load
+  </Accordion>
+  <Accordion title="Typography" icon="font">
+    Typography antipatterns reduce readability:
+
+    - **11px body text** — below the comfortable reading threshold for most users without zoom
+    - **Line-height 1.0** — zero leading between lines, making multi-line text a solid block
+    - **Widows and orphans** — single words stranded at the end of a paragraph or top of a column
+  </Accordion>
+  <Accordion title="Dark Patterns" icon="mask">
+    Dark patterns are intentional design choices that manipulate users against their own interests:
+
+    - **Roach motels** — easy to sign up, nearly impossible to cancel (see: Subscription Cancellation Labyrinth)
+    - **Confirmshaming** — opt-out labels that shame users for declining (e.g. "No thanks, I don't want to save money")
+    - **Hidden checkout costs** — fees revealed only at the final confirmation step
+    - **Invisible close buttons** — a modal with a close button that blends into the background or is outside the visible area
+  </Accordion>
+  <Accordion title="Loading & Timeouts" icon="clock">
+    Loading antipatterns destroy state and leave users stranded:
+
+    - **Silent timeouts** — a session expires with no warning; the user's next action fails with no explanation
+    - **No state persistence** — form data lost on page refresh because it was held only in component state
+    - **5-second splash screens** — a mandatory animated intro that adds latency before every session
+  </Accordion>
+  <Accordion title="Control Theatre" icon="ban">
+    Control theatre antipatterns disable features that do not harm the product but frustrate users:
+
+    - **Blocked paste in password fields** — prevents password managers from working, forcing users to type long generated passwords manually
+    - **Right-click disabled** — a JavaScript handler that suppresses the context menu, breaking accessibility tools and user workflows
+  </Accordion>
+  <Accordion title="Notification Spam" icon="envelope">
+    Notification antipatterns interrupt users before trust is established:
+
+    - **0.3-second newsletter popups** — a subscription prompt triggered before the user has read a single sentence
+    - **Context-free geolocation requests** — a browser permission dialog with no explanation of why location is needed
+  </Accordion>
+  <Accordion title="Broken Micro-UX" icon="puzzle-piece">
+    Micro-UX antipatterns break small but critical interaction moments:
+
+    - **Indicatorless carousels** — no dots, arrows, or affordance showing how many slides exist or which is current
+    - **Scroll-jumping accordions** — an accordion that expands and simultaneously scrolls the page, causing the user to lose their place
+    - **Hover traps** — critical information or actions that only appear on hover, invisible on touch devices
+  </Accordion>
+</AccordionGroup>
+
+## Using categories in the library
+
+The category filter on the library page lets you restrict the catalog to a single category. This is useful when you are auditing a specific part of your product. You can use URL query parameters to link directly to a filtered view:
+
+```
+https://badui.dev/library?category=Accessibility
+https://badui.dev/library?category=Dark+Patterns
+https://badui.dev/library?category=Forms
+```
+
+<Tip>
+  Combine the category filter with the **Critical** impact filter to find the highest-severity patterns in a given area. Start with Accessibility — it has the most WCAG-mapped patterns and the clearest remediation paths.
+</Tip>

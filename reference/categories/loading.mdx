@@ -1,0 +1,307 @@
+---
+title: "Loading & Timeouts"
+description: "Loading antipatterns: silent timeouts that leave users staring at nothing, no state persistence after page refresh, and 5-second splash screens with no content."
+---
+
+Loading antipatterns destroy the perception of speed even in applications that are technically fast. When there is no feedback during a 2-second operation, users experience it as a 10-second operation. When a timeout happens silently, users do not know if the system is working or broken.
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Silent Timeouts" icon="triangle-alert" color="#D97706" href="#silent-timeouts">
+    **High impact.** Request fails silently after 30s. User has no idea whether to wait, reload, or abandon.
+  </Card>
+  <Card title="No State Persistence" icon="circle-alert" color="#2563EB" href="#no-state-persistence">
+    **Medium impact.** Form data and scroll position lost on page refresh. Users lose work.
+  </Card>
+  <Card title="Extended Splash Screens" icon="circle-alert" color="#2563EB" href="#extended-splash-screens">
+    **Medium impact.** 5-second full-screen loading animation before any content appears.
+  </Card>
+  <Card title="Spinnerless Loading" icon="circle-alert" color="#2563EB" href="#spinnerless-loading">
+    **Medium impact.** Async operations with no visual feedback. Users double-click and double-submit.
+  </Card>
+</CardGroup>
+
+---
+
+## Silent Timeouts
+
+<Warning>
+  **High impact** — Users cannot distinguish a slow response from a failed one. They wait indefinitely or reload at the wrong moment.
+</Warning>
+
+**Why it exists:** Timeout handling is implemented as an afterthought. The happy path is built, shipped, and timeout states are never designed.
+
+### The problem
+
+```tsx
+// Antipattern: fetch with no timeout, no error state, no feedback
+async function loadData() {
+  const response = await fetch("/api/data");
+  const data = await response.json();
+  setData(data);
+}
+```
+
+If the network stalls or the server is slow, `fetch` will wait indefinitely (or until the browser's default timeout, which can be minutes). The user sees nothing.
+
+### The fix
+
+```tsx
+const TIMEOUT_MS = 10_000; // 10 seconds
+
+async function loadDataWithTimeout(signal?: AbortSignal) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  // Merge external signal with timeout signal
+  const combinedSignal = signal
+    ? AbortSignal.any([signal, controller.signal])
+    : controller.signal;
+
+  try {
+    const response = await fetch("/api/data", { signal: combinedSignal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } catch (err) {
+    if ((err as Error).name === "AbortError") {
+      throw new Error("Request timed out. Please check your connection and try again.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function DataLoader() {
+  const [state, setState] = useState<"idle" | "loading" | "error" | "success">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<Data | null>(null);
+
+  async function load() {
+    setState("loading");
+    setError(null);
+    try {
+      const result = await loadDataWithTimeout();
+      setData(result);
+      setState("success");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unknown error");
+      setState("error");
+    }
+  }
+
+  if (state === "loading") return (
+    <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-stone-500">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-stone-300 border-t-stone-700" aria-hidden="true" />
+      Loading…
+    </div>
+  );
+
+  if (state === "error") return (
+    <div role="alert" className="rounded border border-red-200 bg-red-50 p-4">
+      <p className="text-sm font-medium text-red-800">Failed to load</p>
+      <p className="mt-1 text-sm text-red-700">{error}</p>
+      <button onClick={load} className="mt-3 text-sm font-medium text-red-700 underline">
+        Try again
+      </button>
+    </div>
+  );
+
+  return <>{/* render data */}</>;
+}
+```
+
+<Tip>
+  Show progressive feedback for long operations. At 1 second: spinner. At 5 seconds: "Still working…" At 10 seconds: "This is taking longer than expected. You can wait or try again."
+</Tip>
+
+---
+
+## No State Persistence
+
+<Info>
+  **Medium impact** — Losing form input on accidental navigation or refresh is one of the most-cited user frustrations in SaaS applications.
+</Info>
+
+**Why it exists:** State is kept entirely in React component state. When the component unmounts, state is gone.
+
+### The fix
+
+Persist form drafts to `localStorage` or `sessionStorage`. Use the URL for filter and pagination state so links are shareable and reload-safe.
+
+```tsx
+import { useEffect, useState } from "react";
+
+function usePersistentForm<T extends object>(key: string, initial: T) {
+  const [values, setValues] = useState<T>(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      return stored ? { ...initial, ...JSON.parse(stored) } : initial;
+    } catch {
+      return initial;
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(values));
+  }, [key, values]);
+
+  function clear() {
+    localStorage.removeItem(key);
+    setValues(initial);
+  }
+
+  return { values, setValues, clear };
+}
+
+// Usage
+function LongForm() {
+  const { values, setValues, clear } = usePersistentForm("profile-draft", {
+    name: "",
+    bio: "",
+    website: "",
+  });
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await saveProfile(values);
+    clear(); // clear draft on successful submit
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      {/* fields bound to values */}
+      <input
+        value={values.name}
+        onChange={e => setValues(v => ({ ...v, name: e.target.value }))}
+      />
+      {/* ... */}
+    </form>
+  );
+}
+```
+
+For pagination, sort, and filter state, use URL search params:
+
+```tsx
+import { useSearchParams } from "next/navigation";
+
+function Catalog() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const page = Number(searchParams.get("page") ?? 1);
+  const category = searchParams.get("category") ?? "all";
+
+  function setPage(p: number) {
+    const params = new URLSearchParams(searchParams);
+    params.set("page", String(p));
+    setSearchParams(params);
+  }
+
+  // page and category survive reload and can be bookmarked/shared
+}
+```
+
+---
+
+## Extended Splash Screens
+
+<Info>
+  **Medium impact** — A 5-second loading animation blocks the user from engaging with any content. It is the digital equivalent of a waiting room with no windows.
+</Info>
+
+**Why it exists:** App initialization involves several async operations (auth check, feature flags, user data). Developers gate all content behind a single "everything is ready" state.
+
+### The fix
+
+Load content progressively. Show the skeleton of the page immediately and hydrate sections as data becomes available.
+
+```tsx
+// Antipattern: block everything behind global loader
+function App() {
+  const { loading } = useAppInit();
+  if (loading) return <FullScreenSpinner />; // nothing visible for 5 seconds
+  return <AppContent />;
+}
+
+// Correct: show page structure immediately, stream in content
+function App() {
+  return (
+    <Layout>
+      <Sidebar /> {/* static, renders immediately */}
+      <main>
+        <Suspense fallback={<PageSkeleton />}>
+          <PageContent /> {/* streams in as data loads */}
+        </Suspense>
+      </main>
+    </Layout>
+  );
+}
+```
+
+```tsx
+// Skeleton component for immediate visual feedback
+function PageSkeleton() {
+  return (
+    <div className="animate-pulse space-y-4" aria-busy="true" aria-label="Loading content">
+      <div className="h-8 w-64 rounded bg-stone-200" />
+      <div className="h-4 w-full rounded bg-stone-100" />
+      <div className="h-4 w-5/6 rounded bg-stone-100" />
+      <div className="h-4 w-4/6 rounded bg-stone-100" />
+    </div>
+  );
+}
+```
+
+<Note>
+  Use `aria-busy="true"` and `aria-label` on skeleton containers so screen readers announce that content is loading. Remove `aria-busy` when content has loaded.
+</Note>
+
+---
+
+## Spinnerless Loading
+
+When a button click, link, or form submission triggers an async operation, the UI must change immediately to indicate that work is in progress. See [Swapped Confirm / Destructive Buttons](/reference/categories/feedback#silent-loading-states) for implementation details.
+
+### Loading state checklist
+
+<AccordionGroup>
+  <Accordion title="Button loading states">
+    - Disable the button immediately on click (prevents double-submit)
+    - Show a spinner and replace button label with present-tense action ("Saving…")
+    - Announce state to screen readers via `aria-live`
+    - Restore button to normal state on success or error
+  </Accordion>
+  <Accordion title="Page-level loading">
+    - Use skeleton screens rather than spinners for page-level loads
+    - Show structure before content (navigation, header, layout)
+    - Never block the entire viewport with a spinner for more than 500ms
+  </Accordion>
+  <Accordion title="Optimistic updates">
+    For fast operations (toggles, likes, reordering), update the UI immediately and roll back on failure. This eliminates perceived loading time for the majority of successful operations.
+
+    ```tsx
+    function ToggleFavorite({ item }: { item: Item }) {
+      const [optimisticFav, setOptimisticFav] = useState(item.favorited);
+
+      async function toggle() {
+        // Update immediately (optimistic)
+        setOptimisticFav(prev => !prev);
+        try {
+          await api.toggleFavorite(item.id);
+        } catch {
+          // Roll back on failure
+          setOptimisticFav(item.favorited);
+          toast.error("Couldn't update favorite. Try again.");
+        }
+      }
+
+      return (
+        <button onClick={toggle} aria-pressed={optimisticFav}>
+          {optimisticFav ? "Unfavorite" : "Favorite"}
+        </button>
+      );
+    }
+    ```
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,257 @@
+---
+title: "Notification Spam"
+description: "Notification antipatterns: newsletter popups 0.3 seconds after page load, geolocation requests without context, and push notification requests before any value is established."
+---
+
+Notification spam antipatterns treat every user as a conversion target to be seized immediately, rather than a person building a relationship with a product over time. The result is users who reflexively click "Block" or "No thanks" on every request, including the ones that would actually benefit them.
+
+<Info>
+  Browser push notification permissions, once denied, can only be reset by the user manually in browser settings. Requesting permissions prematurely and being denied means you may never reach that user via push notifications.
+</Info>
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Immediate Popup on Load" icon="circle-x" color="#DC2626" href="#immediate-popup-on-load">
+    **Critical impact.** Newsletter modal at 0.3s. User has not read a single word. 89% immediate dismissal rate.
+  </Card>
+  <Card title="Decontextualized Permission Requests" icon="triangle-alert" color="#D97706" href="#decontextualized-permission-requests">
+    **High impact.** "Allow notifications?" with zero explanation on first page view. 97% denial rate.
+  </Card>
+  <Card title="Notification Overload" icon="circle-alert" color="#2563EB" href="#notification-overload">
+    **Medium impact.** 12 emails/week from a single product. Users unsubscribe entirely or mark as spam.
+  </Card>
+  <Card title="No Preference Management" icon="circle-alert" color="#2563EB" href="#no-preference-management">
+    **Medium impact.** Unsubscribe is all-or-nothing. Users who want fewer emails have no option except zero.
+  </Card>
+</CardGroup>
+
+---
+
+## Immediate Popup on Load
+
+<Warning>
+  **Critical impact** — A modal appearing within 1 second of page load is one of the most universally hated patterns in UX research.
+</Warning>
+
+**Stat:** Newsletter popups triggered within 1 second of page load have an 89% immediate dismissal rate and a 14% increase in immediate bounce rate. The 11% who do not dismiss immediately are frequently users who cannot find the close button (see [The Invisible Close Button](/reference/categories/dark-patterns#the-invisible-close-button)).
+
+**Why it exists:** Email list growth is a KPI. Product teams add popups to increase the list size. They measure signups, not bounce rate increase or negative brand impact.
+
+### The problem
+
+```tsx
+// Antipattern: modal at page load with 300ms delay
+function Newsletter() {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShow(true), 300);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!show) return null;
+  return <NewsletterModal onClose={() => setShow(false)} />;
+}
+```
+
+The user has not read any content, does not know what the newsletter contains, and has no reason to want it. The request is premature and irrelevant.
+
+### Timing best practices
+
+| Trigger | Dismissal rate | Signup rate | Net quality |
+|---|---|---|---|
+| 0–1 second after load | 89% | 0.3% | Very low |
+| 30 seconds after load | 71% | 1.2% | Low |
+| After reading 50% of content | 41% | 3.8% | High |
+| On exit intent (cursor leaves viewport) | 52% | 2.9% | Medium |
+| After successful action (post-purchase, post-signup) | 28% | 6.1% | Very high |
+
+```tsx
+// Correct: show after the user has demonstrated interest
+function useNewsletterTrigger() {
+  const [shouldShow, setShouldShow] = useState(false);
+
+  useEffect(() => {
+    // Trigger after user has scrolled 60% of the page
+    const observer = new IntersectionObserver(
+      ([entry]) => { if (entry.isIntersecting) setShouldShow(true); },
+      { threshold: 0 }
+    );
+
+    // Observe a sentinel element 60% down the page
+    const sentinel = document.getElementById("newsletter-sentinel");
+    if (sentinel) observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
+
+  return shouldShow;
+}
+```
+
+<Tip>
+  The highest-quality newsletter signups come from inline CTAs embedded in content that the user is actively reading, not from interruptive modals. A sentence at the end of a useful article converts better than a modal that appears before the user has read anything.
+</Tip>
+
+---
+
+## Decontextualized Permission Requests
+
+<Warning>
+  **High impact** — Requesting browser permissions without context results in near-universal denial, permanently blocking that permission channel.
+</Warning>
+
+**Stat:** Browser push notification requests on first page view have a 97% denial rate. After the user denies, the browser marks the origin as "blocked" and the native permission dialog will never appear again without manual reset.
+
+**Why it exists:** Developers call `Notification.requestPermission()` on page load. There is no UI explaining what notifications will contain or why they are valuable.
+
+### The two-step permission pattern
+
+Never trigger the native browser permission dialog without first showing your own in-app explanation. The in-app prompt allows the user to learn what they are consenting to; the native dialog is the actual permission grant.
+
+```tsx
+function NotificationPermissionRequest() {
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [permission, setPermission] = useState(
+    typeof Notification !== "undefined" ? Notification.permission : "default"
+  );
+
+  // Only show after the user has completed a meaningful action
+  // (e.g., after they have used the app for 5+ minutes or completed onboarding)
+  useEffect(() => {
+    if (userCompletedOnboarding && permission === "default") {
+      setShowPrompt(true);
+    }
+  }, [userCompletedOnboarding, permission]);
+
+  async function requestPermission() {
+    const result = await Notification.requestPermission();
+    setPermission(result);
+    setShowPrompt(false);
+  }
+
+  if (!showPrompt || permission !== "default") return null;
+
+  return (
+    // In-app prompt BEFORE native dialog
+    <div
+      role="dialog"
+      aria-labelledby="notif-title"
+      className="fixed bottom-4 right-4 max-w-sm rounded-xl border border-stone-200 bg-white p-5 shadow-lg"
+    >
+      <h3 id="notif-title" className="font-semibold text-stone-900">
+        Stay up to date
+      </h3>
+      <p className="mt-1 text-sm text-stone-600">
+        Get notified when your exports finish and when your team mentions you. We send 2–3 notifications per week maximum.
+      </p>
+      <div className="mt-4 flex gap-3">
+        <button
+          onClick={requestPermission}
+          className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white"
+        >
+          Enable notifications
+        </button>
+        <button
+          onClick={() => setShowPrompt(false)}
+          className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
+        >
+          Not now
+        </button>
+      </div>
+    </div>
+  );
+}
+```
+
+---
+
+## Notification Overload
+
+<Info>
+  **Medium impact** — Email volume above user tolerance leads to bulk unsubscribes or spam marking, which damages deliverability for all users.
+</Info>
+
+**Stat:** Users who receive more than 5 emails per week from a single sender have a 3× higher unsubscribe rate. When they unsubscribe in bulk or mark as spam, it damages your sender reputation and affects deliverability for transactional emails (password resets, receipts).
+
+### Email frequency guidelines
+
+| Email type | Maximum frequency | Notes |
+|---|---|---|
+| Transactional (receipts, confirmations) | As needed | Never suppress these |
+| Account alerts (security, billing) | As needed | Never suppress these |
+| Product updates | 1–2/month | Batch into digests |
+| Marketing/promotional | 1–2/week | Respect unsubscribe immediately |
+| Newsletters | 1/week | Quality over quantity |
+
+---
+
+## No Preference Management
+
+<Info>
+  **Medium impact** — All-or-nothing unsubscribe forces users who want fewer emails to choose between inbox overwhelm and complete silence.
+</Info>
+
+Users who unsubscribe from all emails because they received too many product updates may still want to receive transactional emails. An all-or-nothing unsubscribe is a false binary.
+
+```tsx
+// Preference management page: granular control
+const emailPreferences = [
+  {
+    id: "transactional",
+    label: "Receipts and confirmations",
+    description: "Order confirmations, payment receipts, security alerts.",
+    required: true, // cannot be disabled
+  },
+  {
+    id: "product-updates",
+    label: "Product updates",
+    description: "New features, improvements, and important changes.",
+    required: false,
+  },
+  {
+    id: "newsletter",
+    label: "Weekly digest",
+    description: "Curated articles and tips, once a week.",
+    required: false,
+  },
+  {
+    id: "marketing",
+    label: "Promotions and offers",
+    description: "Special offers and promotional content.",
+    required: false,
+  },
+];
+
+function EmailPreferences({ userId }: { userId: string }) {
+  const { preferences, update } = useEmailPreferences(userId);
+
+  return (
+    <ul className="divide-y divide-stone-100">
+      {emailPreferences.map(pref => (
+        <li key={pref.id} className="flex items-start gap-4 py-4">
+          <input
+            type="checkbox"
+            id={pref.id}
+            checked={preferences[pref.id] ?? true}
+            onChange={e => update(pref.id, e.target.checked)}
+            disabled={pref.required}
+            className="mt-1"
+          />
+          <label htmlFor={pref.id}>
+            <span className="block font-medium text-stone-900">{pref.label}</span>
+            <span className="block text-sm text-stone-500">{pref.description}</span>
+            {pref.required && (
+              <span className="text-xs text-stone-400">Required — cannot be disabled</span>
+            )}
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+<Note>
+  CAN-SPAM (US) and GDPR (EU) both require that marketing email unsubscribes be honored within 10 business days (CAN-SPAM) or immediately (GDPR). Processing unsubscribes in a batch job that runs weekly is a legal compliance risk in the EU.
+</Note>

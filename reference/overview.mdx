@@ -1,0 +1,183 @@
+---
+title: "Antipattern Reference Overview"
+description: "A catalog of 120+ documented UI antipatterns, organized by category and impact level, with research citations, code fixes, and business impact data."
+---
+
+The Antipattern Reference is a structured catalog of documented UI/UX antipatterns drawn from real-world production interfaces. Each entry combines usability research, WCAG compliance data, Nielsen heuristic violations, and concrete code fixes.
+
+The catalog currently documents **120+ patterns** across 12 categories, ranging from Critical-impact patterns that cause immediate abandonment to Low-impact polish issues that erode trust over time.
+
+<CardGroup cols={2}>
+  <Card title="Impact Levels" icon="gauge" href="/reference/impact-levels">
+    Understand how patterns are rated from Critical to Low, and what action each level demands.
+  </Card>
+  <Card title="Forms" icon="rectangle-list" href="/reference/categories/forms">
+    Late validation, hidden labels, fields that wipe input on blur.
+  </Card>
+  <Card title="Navigation" icon="compass" href="/reference/categories/navigation">
+    Hamburger menus hiding 90% of the app, broken breadcrumbs.
+  </Card>
+  <Card title="Accessibility" icon="universal-access" href="/reference/categories/accessibility">
+    1.9:1 contrast ratios, focus traps, missing ARIA, keyboard-hostile UX.
+  </Card>
+  <Card title="Mobile" icon="mobile" href="/reference/categories/mobile">
+    8px tap targets, horizontal overflow, 9px fonts on small screens.
+  </Card>
+  <Card title="Feedback & States" icon="bell" href="/reference/categories/feedback">
+    Silent success, spinnerless loading, vague error messages.
+  </Card>
+  <Card title="Layout & Spacing" icon="layout-grid" href="/reference/categories/layout">
+    Flat visual hierarchy, chaotic alignment, oppressive density.
+  </Card>
+  <Card title="Typography" icon="type" href="/reference/categories/typography">
+    11px body text, line-height 1.0, widows and orphans everywhere.
+  </Card>
+  <Card title="Dark Patterns" icon="eye-off" href="/reference/categories/dark-patterns">
+    Roach motels, shame-confirming dialogs, hidden checkout costs.
+  </Card>
+  <Card title="Loading & Timeouts" icon="loader" href="/reference/categories/loading">
+    Silent timeouts, no state persistence, 5-second splash screens.
+  </Card>
+  <Card title="Control Theatre" icon="shield-off" href="/reference/categories/control-theatre">
+    Blocked paste, right-click disabled, autocomplete off.
+  </Card>
+  <Card title="Notification Spam" icon="bell-ring" href="/reference/categories/notifications">
+    Popups at 0.3s, permission requests without context.
+  </Card>
+  <Card title="Broken Micro-UX" icon="mouse-pointer" href="/reference/categories/micro-ux">
+    Indicatorless carousels, scroll-jumping accordions, hover traps.
+  </Card>
+</CardGroup>
+
+## How to read a pattern entry
+
+Every antipattern in the catalog is stored as a `DbAntipattern` record and rendered across three sections on its detail page.
+
+<Steps>
+  <Step title="Header">
+    The title, category badge, and impact stamp give you an immediate severity signal. The `stat_line` field surfaces the single most striking data point (e.g., "34% drop-off rate"), and `why` provides the researcher summary — the one-sentence explanation of why this pattern exists.
+  </Step>
+  <Step title="Observation">
+    `bad_description` and `good_description` are shown side-by-side so you can contrast the broken pattern with its corrected counterpart. The `user_story` field quotes a real or representative user experience.
+  </Step>
+  <Step title="Justification">
+    `business_impact` ties the pattern to revenue or retention consequences. WCAG references (`wcag_refs`) and Nielsen heuristic references (`nielsen_refs`) place the issue in a standards context.
+  </Step>
+  <Step title="Implementation">
+    `code_fix` contains a working code snippet — typically JSX or Tailwind — showing exactly how to fix the pattern. The `pro_tip` field adds a practitioner note on pitfalls or nuances.
+  </Step>
+</Steps>
+
+## Data structure
+
+All antipatterns conform to the `DbAntipattern` TypeScript interface. Records are stored in Supabase and served via SSG on the Next.js frontend.
+
+<ResponseField name="id" type="number" required>
+  Auto-incrementing primary key. Not used in URLs — use `slug` instead.
+</ResponseField>
+
+<ResponseField name="slug" type="string" required>
+  URL-safe identifier. Used as the route parameter in `/antipatterns/[slug]`. Example: `"password-validation"`.
+</ResponseField>
+
+<ResponseField name="title" type="string" required>
+  Human-readable name of the antipattern. Example: `"Schizophrenic Password Validation"`.
+</ResponseField>
+
+<ResponseField name="excerpt" type="string" required>
+  One- or two-sentence summary shown in catalog listings and search results.
+</ResponseField>
+
+<ResponseField name="category" type="string" required>
+  Category slug. One of: `forms`, `navigation`, `accessibility`, `mobile`, `feedback`, `layout`, `typography`, `dark-patterns`, `loading`, `control`, `notifications`, `micro-ux`.
+</ResponseField>
+
+<ResponseField name="impact" type="string" required>
+  Severity rating. One of: `"Critical"`, `"High"`, `"Medium"`, `"Low"`. See [Impact Levels](/reference/impact-levels) for definitions.
+</ResponseField>
+
+<ResponseField name="cover_url" type="string | null">
+  URL to a cover image illustrating the antipattern. May be `null` if no image is available.
+</ResponseField>
+
+<ResponseField name="wcag_refs" type="string[]">
+  <Expandable title="WCAG references">
+    Array of WCAG success criterion references violated by this pattern. Each entry is formatted as `"criterion — name"`. Example:
+
+    ```json
+    ["1.4.3 — Contrast (Minimum)", "2.4.7 — Focus Visible"]
+    ```
+
+    References map to the [WCAG 2.2 specification](https://www.w3.org/TR/WCAG22/).
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="nielsen_refs" type="string[]">
+  <Expandable title="Nielsen heuristic references">
+    Array of Nielsen's 10 Usability Heuristics violated by this pattern. Each entry is formatted as `"#N — Heuristic Name"`. Example:
+
+    ```json
+    ["#1 — Visibility of system status", "#9 — Help users recognize errors"]
+    ```
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="code_fix" type="string | null">
+  A working code snippet showing the corrected implementation. Typically JSX with Tailwind utility classes. May be `null` for patterns where the fix is architectural rather than code-level.
+</ResponseField>
+
+<ResponseField name="stat_line" type="string | null">
+  A single quantified data point summarizing the user impact. Example: `"34% of users abandon the flow on first failed password attempt"`.
+</ResponseField>
+
+<ResponseField name="why" type="string | null">
+  Researcher summary. The root cause of why this pattern persists despite its harm.
+</ResponseField>
+
+<ResponseField name="bad_description" type="string | null">
+  Description of the broken implementation — what the user actually encounters.
+</ResponseField>
+
+<ResponseField name="good_description" type="string | null">
+  Description of the corrected implementation — what the experience should be.
+</ResponseField>
+
+<ResponseField name="business_impact" type="string | null">
+  Qualitative or quantitative description of revenue, retention, or trust consequences.
+</ResponseField>
+
+<ResponseField name="pro_tip" type="string | null">
+  Practitioner note on common pitfalls when implementing the fix, or nuances in applying the guidance.
+</ResponseField>
+
+<ResponseField name="user_story" type="string | null">
+  A representative first-person quote illustrating the user's experience of encountering this pattern.
+</ResponseField>
+
+## Database function
+
+Antipatterns are inserted or updated via the `upsert_antipattern` Postgres function, which handles conflict resolution on `slug`.
+
+```sql
+SELECT upsert_antipattern(
+  p_slug           => 'password-validation',
+  p_title          => 'Schizophrenic Password Validation',
+  p_excerpt        => 'Requirements only shown after first failed submit.',
+  p_category       => 'forms',
+  p_impact         => 'High',
+  p_stat_line      => '34% of users abandon after first failed submit.',
+  p_why            => 'Teams ship validation as an afterthought.',
+  p_bad_description => 'No requirements are shown until the user submits and fails.',
+  p_good_description => 'Requirements are visible from the first keystroke with live feedback.',
+  p_nielsen_refs   => ARRAY['#9 — Help users recognize errors', '#4 — Consistency and standards'],
+  p_wcag_refs      => ARRAY['3.3.1 — Error Identification', '3.3.2 — Labels or Instructions'],
+  p_code_fix       => '-- See forms category page for full JSX example',
+  p_business_impact => '34% form abandonment. Significant registration funnel loss.',
+  p_pro_tip        => 'Show requirements immediately, not only on error.',
+  p_user_story     => 'I typed a password, hit submit, and only then learned it needed a symbol.'
+);
+```
+
+<Note>
+  The `upsert_antipattern` function uses `slug` as the conflict key. Calling it twice with the same slug updates the existing record rather than creating a duplicate.
+</Note>

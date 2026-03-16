@@ -1,0 +1,252 @@
+---
+title: "Colour Contrast"
+description: "Fix insufficient contrast ratios to meet WCAG 1.4.3. Normal text needs 4.5:1, large text needs 3:1. Never rely on colour alone to convey meaning."
+---
+
+<Note>
+  **WCAG 1.4.3 — Contrast (Minimum).** Text and images of text must have a contrast ratio of at least 4.5:1. Large text (≥18 pt or ≥14 pt bold) must have at least 3:1. UI components and graphical objects must meet 3:1 (WCAG 1.4.11).
+</Note>
+
+## The quick rule
+
+Normal text needs **4.5:1**. Large text (≥18 pt or ≥14 pt bold) needs **3:1**. UI components and focus indicators need **3:1**. Never rely solely on colour to convey meaning — always add a secondary cue such as an icon, pattern, or label.
+
+## Why contrast matters
+
+Low contrast affects far more users than most designers expect. Approximately **45% of users over 50** experience some degree of contrast sensitivity loss. Add temporary conditions — glare, small screens, low-brightness settings — and the audience grows wider still.
+
+The Bad UI catalogue documents exactly this failure: `#9CA3AF` text on a `#F3F4F6` background produces a contrast ratio of **1.9:1**, less than half the minimum required. This specific pattern is catalogued as the [insufficient-contrast](/reference/categories/accessibility) antipattern (Accessibility, High impact).
+
+## Contrast ratios at a glance
+
+| Text type | Minimum ratio | Enhanced (AAA) |
+|-----------|--------------|----------------|
+| Normal text (body) | 4.5:1 | 7:1 |
+| Large text (≥18 pt / ≥14 pt bold) | 3:1 | 4.5:1 |
+| UI components (borders, icons) | 3:1 | — |
+| Placeholder text | 4.5:1 | — |
+| Disabled elements | exempt | — |
+
+<Warning>
+  Placeholder text inside `<input>` elements must also meet 4.5:1. Browsers often render placeholder text at reduced opacity, causing it to fail even when the colour itself would pass.
+</Warning>
+
+## Rule 1 — Use oklch() or HSL for predictable lightness
+
+Hex values like `#6B7280` give no intuitive sense of perceived lightness. Use `oklch()` or `hsl()` so lightness is explicit and adjustable.
+
+`oklch(L C H)` — L is perceptual lightness (0–1), C is chroma, H is hue angle. Adjusting L predictably changes how bright a colour appears across hues.
+
+<Tabs>
+  <Tab title="oklch (recommended)">
+    ```css
+    /* oklch: L=0 is black, L=1 is white */
+    /* High contrast: dark text on light background */
+    .text-body {
+      color: oklch(0.2 0.02 265);        /* ~#1e2433 — very dark blue-grey */
+      background-color: oklch(0.97 0 0); /* ~#f7f7f7 — near white */
+      /* Ratio: ~12:1 ✓ */
+    }
+
+    /* Failing example (the insufficient-contrast antipattern) */
+    .text-muted-bad {
+      color: oklch(0.68 0.01 265);       /* ~#9CA3AF — too light */
+      background-color: oklch(0.96 0 0); /* ~#F3F4F6 */
+      /* Ratio: ~1.9:1 ✗ — fails WCAG AA */
+    }
+
+    /* Fixed: darken L until ratio passes */
+    .text-muted-good {
+      color: oklch(0.45 0.02 265);       /* ~#5c6370 — darker */
+      background-color: oklch(0.96 0 0);
+      /* Ratio: ~5.4:1 ✓ — passes WCAG AA */
+    }
+    ```
+  </Tab>
+  <Tab title="HSL">
+    ```css
+    /* hsl: adjust L% to control lightness */
+    .text-body {
+      color: hsl(220 14% 15%);       /* dark navy */
+      background-color: hsl(0 0% 98%);
+      /* Ratio: ~14:1 ✓ */
+    }
+
+    /* Failing */
+    .text-muted-bad {
+      color: hsl(220 9% 63%);        /* #9CA3AF */
+      background-color: hsl(220 14% 96%); /* #F3F4F6 */
+      /* Ratio: 1.9:1 ✗ */
+    }
+
+    /* Fixed: drop L to ~40% */
+    .text-muted-good {
+      color: hsl(220 9% 38%);
+      background-color: hsl(220 14% 96%);
+      /* Ratio: ~5.8:1 ✓ */
+    }
+    ```
+  </Tab>
+  <Tab title="Tailwind CSS v4">
+    ```css
+    /* tailwind.css — define tokens with verifiable lightness */
+    @theme {
+      --color-text-primary:  oklch(0.2  0.02 265);
+      --color-text-muted:    oklch(0.45 0.02 265); /* not 0.68 */
+      --color-surface:       oklch(0.97 0    0  );
+    }
+    ```
+
+    ```tsx
+    /* Use semantic classes that map to passing tokens */
+    export function Caption({ children }: { children: React.ReactNode }) {
+      return (
+        <p className="text-[--color-text-muted] bg-[--color-surface] text-sm">
+          {children}
+        </p>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Rule 2 — Test with browser DevTools contrast checker
+
+Do not rely only on design-time checks. Rendered contrast can differ from design tokens when opacity, blending modes, or background images are involved.
+
+<Steps>
+  <Step title="Open DevTools and inspect the element">
+    In Chrome, Firefox, or Edge: right-click the text → **Inspect**. Select the element in the Elements panel.
+  </Step>
+  <Step title="Click the colour swatch in the Styles panel">
+    Click the small colour box next to the `color` property. The colour picker opens with a **Contrast ratio** row showing the computed value.
+  </Step>
+  <Step title="Read the ratio and badge">
+    A **✓ AA** badge means ≥4.5:1 for normal text (or ≥3:1 for large text). A **✗** means the element fails. Chrome also shows the minimum ratio line on the colour picker gradient.
+  </Step>
+  <Step title="Adjust lightness until the badge turns green">
+    Drag the lightness slider. The ratio updates in real time. Note the passing value and copy it back to your design tokens.
+  </Step>
+  <Step title="Verify in the Accessibility panel">
+    Open **DevTools → Accessibility** (or the Lighthouse tab) and run an accessibility audit. Contrast failures appear under *Best Practices* and *Accessibility* categories.
+  </Step>
+</Steps>
+
+**Additional tools:**
+
+- [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/) — paste hex values, get instant ratios
+- axe DevTools browser extension — flags all contrast failures on the live page with element references
+- Colour Contrast Analyser (desktop app, Paciello Group) — use the eyedropper to sample any pixel on screen
+
+## Rule 3 — Add a secondary cue — never use colour alone
+
+Colour-blind users (approximately 8% of men, 0.5% of women) may not distinguish red from green, or other hue pairs. When colour is the only differentiator, information is lost for these users — and for everyone in low-light conditions.
+
+Always pair colour with at least one of: an icon, a text label, an underline, or a pattern.
+
+<Tabs>
+  <Tab title="Bad — colour only">
+    ```tsx
+    /* Red text alone for error state — invisible distinction for colour-blind users */
+    function FieldError({ message }: { message: string }) {
+      return (
+        <p className="text-red-500 text-sm">
+          {message}
+        </p>
+      );
+    }
+
+    /* Green dot for "online" status — red/green confusion is common */
+    function StatusDot({ online }: { online: boolean }) {
+      return (
+        <span
+          className={online ? 'bg-green-500' : 'bg-red-500'}
+          style={{ width: 8, height: 8, borderRadius: '50%', display: 'inline-block' }}
+        />
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — colour + secondary cue">
+    ```tsx
+    import { AlertCircle, CheckCircle } from 'lucide-react';
+
+    /* Icon + colour + text label */
+    function FieldError({ message }: { message: string }) {
+      return (
+        <p className="flex items-center gap-1 text-red-700 text-sm" role="alert">
+          <AlertCircle size={14} aria-hidden="true" />
+          {message}
+        </p>
+      );
+    }
+
+    /* Icon + colour + accessible text */
+    function StatusIndicator({ online }: { online: boolean }) {
+      return (
+        <span className="flex items-center gap-1 text-sm">
+          {online ? (
+            <CheckCircle size={14} className="text-green-700" aria-hidden="true" />
+          ) : (
+            <span className="w-2 h-2 rounded-full bg-red-700 border border-red-900" aria-hidden="true" />
+          )}
+          <span className={online ? 'text-green-700' : 'text-red-700'}>
+            {online ? 'Online' : 'Offline'}
+          </span>
+        </span>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Bad vs good: a real example
+
+The [insufficient-contrast](/reference/categories/accessibility) antipattern uses `#9CA3AF` on `#F3F4F6`. Below is how it looks beside the corrected version.
+
+| | Foreground | Background | Ratio | WCAG AA |
+|--|-----------|-----------|-------|--------|
+| **Bad** | `#9CA3AF` | `#F3F4F6` | 1.9:1 | Fail |
+| **Good** | `#4B5563` | `#F3F4F6` | 5.9:1 | Pass |
+| **Better** | `#374151` | `#F3F4F6` | 8.0:1 | Pass (AAA) |
+
+```css
+/* Bad — the antipattern */
+.label {
+  color: #9CA3AF;     /* Tailwind gray-400 */
+  background: #F3F4F6; /* Tailwind gray-100 */
+}
+
+/* Good — darkened to pass AA */
+.label {
+  color: #4B5563;     /* Tailwind gray-600 */
+  background: #F3F4F6;
+}
+
+/* Better — passes AAA, safe for all body text */
+.label {
+  color: #374151;     /* Tailwind gray-700 */
+  background: #F3F4F6;
+}
+```
+
+## Checklist
+
+<Check>Normal body text has a contrast ratio ≥ 4.5:1 against its background.</Check>
+<Check>Large text (≥18 pt or ≥14 pt bold) has a ratio ≥ 3:1.</Check>
+<Check>Placeholder text in inputs has a ratio ≥ 4.5:1.</Check>
+<Check>UI component borders and icons have a ratio ≥ 3:1 against the adjacent surface.</Check>
+<Check>Colour is never the only means of conveying information — an icon, pattern, or label is also present.</Check>
+<Check>Dark mode tokens have been tested separately — passing in light mode does not guarantee passing in dark mode.</Check>
+<Check>Contrast has been verified in rendered DevTools, not only in design files.</Check>
+
+## Related antipatterns
+
+<CardGroup cols={2}>
+  <Card title="Insufficient contrast" icon="eye-slash" href="/reference/categories/accessibility">
+    `#9CA3AF` on `#F3F4F6` = 1.9:1 ratio. Affects 45% of users over 50. Accessibility, High impact.
+  </Card>
+  <Card title="Form labels" icon="input-text" href="/guides/form-labels">
+    Placeholder text used as labels disappears on focus and typically fails contrast requirements.
+  </Card>
+</CardGroup>

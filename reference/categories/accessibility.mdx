@@ -1,0 +1,284 @@
+---
+title: "Accessibility"
+description: "Accessibility antipatterns: insufficient contrast ratios, focus traps, missing ARIA labels, and keyboard-hostile UX that excludes users with disabilities."
+---
+
+Accessibility antipatterns do not just fail users with disabilities — they degrade the experience for all users in low-light environments, on low-quality displays, and using keyboards or switch controls. WCAG conformance is also a legal requirement in many jurisdictions.
+
+<Warning>
+  Accessibility failures can constitute violations of the ADA (US), EN 301 549 (EU), and equivalent legislation. Critical-impact accessibility antipatterns carry legal risk in addition to usability harm.
+</Warning>
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Insufficient Text Contrast" icon="triangle-alert" color="#D97706" href="#insufficient-text-contrast">
+    **High impact.** #9CA3AF on #F3F4F6 = ratio 1.9:1. WCAG minimum is 4.5:1. 45% of users over 50 cannot read the subtext.
+  </Card>
+  <Card title="Keyboard Focus Traps" icon="triangle-alert" color="#D97706" href="#keyboard-focus-traps">
+    **High impact.** Modal dialogs that trap focus with no escape path strand keyboard users entirely.
+  </Card>
+  <Card title="Missing ARIA Labels" icon="circle-alert" color="#2563EB" href="#missing-aria-labels">
+    **Medium impact.** Icon-only buttons with no accessible name are announced as "button" with no context by screen readers.
+  </Card>
+  <Card title="Keyboard-Hostile UX" icon="circle-alert" color="#2563EB" href="#keyboard-hostile-ux">
+    **Medium impact.** Custom widgets that are mouse-only. Dropdown menus that close on focus loss before the user can interact.
+  </Card>
+</CardGroup>
+
+---
+
+## Insufficient Text Contrast
+
+<Warning>
+  **High impact** — Major friction point. 45% of users over age 50 cannot read body subtext at this ratio.
+</Warning>
+
+**Stat:** `#9CA3AF` (Tailwind `gray-400`) on `#F3F4F6` (Tailwind `gray-100`) produces a contrast ratio of **1.9:1**. WCAG 2.2 Level AA requires **4.5:1** for normal text and **3:1** for large text (18px+/14px+ bold).
+
+**Why it exists:** Color palettes are designed in tools with high-quality displays in well-lit offices. Low-contrast combinations look acceptable to designers with excellent vision in ideal conditions.
+
+### Contrast requirements
+
+| Text type | WCAG AA (minimum) | WCAG AAA (enhanced) |
+|---|---|---|
+| Normal text (under 18px regular, under 14px bold) | 4.5:1 | 7:1 |
+| Large text (18px+ regular, 14px+ bold) | 3:1 | 4.5:1 |
+| UI components and graphical objects | 3:1 | — |
+| Decorative text, disabled controls | No requirement | — |
+
+### The problem
+
+Body subtext rendered in `text-gray-400` on `bg-gray-100` is a failure at every WCAG level.
+
+```tsx
+// Antipattern: 1.9:1 contrast ratio
+<p className="text-[#9CA3AF] bg-[#F3F4F6]">
+  Supporting description text that nobody over 50 can read.
+</p>
+```
+
+<Tabs>
+  <Tab title="What it violates">
+    | Standard | Reference |
+    |---|---|
+    | WCAG | 1.4.3 — Contrast (Minimum) — Level AA |
+    | WCAG | 1.4.6 — Contrast (Enhanced) — Level AAA |
+  </Tab>
+  <Tab title="Affected users">
+    - Users with low vision
+    - Users with color deficiency (8% of males)
+    - Users over age 50 (contrast sensitivity declines with age)
+    - All users in high-ambient-light environments
+    - All users on low-quality or aging displays
+  </Tab>
+</Tabs>
+
+### The fix
+
+Replace the muted gray text with a dark neutral that achieves at least 4.5:1 on the background.
+
+```tsx
+// Corrected: passes WCAG AA and AAA
+<p className="text-[#1C1917] bg-[#FAFAF7]">
+  Supporting description text readable by all users.
+</p>
+```
+
+`#1C1917` on `#FAFAF7` achieves a contrast ratio of **17.9:1** — well above both AA and AAA thresholds.
+
+<Tip>
+  Use the browser DevTools accessibility panel or the [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/) to verify ratios before shipping. Integrate contrast checking into your design token pipeline so failures are caught before code review.
+</Tip>
+
+### Building a compliant text scale
+
+```tsx
+// tokens.ts — contrast-verified text color tokens
+export const textColors = {
+  // 17.9:1 on #FAFAF7 — body text, headings
+  primary:   "text-[#1C1917]",
+  // 9.2:1 on #FAFAF7 — secondary labels, captions
+  secondary: "text-[#44403C]",
+  // 4.6:1 on #FAFAF7 — minimum for body text (AA)
+  muted:     "text-[#78716C]",
+  // Do not use for text below 18px
+  disabled:  "text-[#A8A29E]",
+};
+```
+
+---
+
+## Keyboard Focus Traps
+
+<Warning>
+  **High impact** — Keyboard users are completely stranded when focus is trapped without an exit path.
+</Warning>
+
+Focus traps are a two-sided problem. A modal dialog **should** trap focus (so users don't navigate behind it), but it **must** provide an escape key and close button that return focus to the trigger element. An improper focus trap that provides no exit path is a Critical-severity issue.
+
+### The problem
+
+```tsx
+// Antipattern: dialog that traps focus with no keyboard escape
+function BadModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true">
+      <h2>Confirm action</h2>
+      <p>Are you sure?</p>
+      {/* No close button visible, no Escape key handler */}
+      <button onClick={onClose}>Confirm</button>
+    </div>
+  );
+}
+```
+
+### The fix
+
+```tsx
+import { useEffect, useRef } from "react";
+
+function Modal({ title, children, onClose }: ModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    // Native <dialog> handles focus trapping and Escape key correctly
+    dialogRef.current?.showModal();
+    return () => dialogRef.current?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      className="rounded-lg p-6 shadow-xl backdrop:bg-black/50"
+      aria-labelledby="dialog-title"
+    >
+      <h2 id="dialog-title" className="text-lg font-semibold">{title}</h2>
+      {children}
+      <button
+        onClick={onClose}
+        className="mt-4 rounded bg-stone-900 px-4 py-2 text-white"
+        autoFocus
+      >
+        Close
+      </button>
+    </dialog>
+  );
+}
+```
+
+<Note>
+  The native HTML `<dialog>` element handles focus trapping, Escape key dismissal, and `aria-modal` semantics automatically. Prefer it over custom div-based modals unless you need specific behavior it cannot provide.
+</Note>
+
+---
+
+## Missing ARIA Labels
+
+<Info>
+  **Medium impact** — Icon-only controls are announced without context by screen readers.
+</Info>
+
+Buttons and links that contain only an icon — no visible text — have no accessible name unless one is explicitly provided. Screen readers announce them as "button" with no further context.
+
+### The fix
+
+```tsx
+// Antipattern: icon button with no accessible name
+<button className="p-2">
+  <X className="size-5" />
+</button>
+
+// Correct: aria-label provides the accessible name
+<button
+  aria-label="Close dialog"
+  className="p-2"
+>
+  <X className="size-5" aria-hidden="true" />
+</button>
+```
+
+<Tip>
+  Add `aria-hidden="true"` to decorative icons inside buttons. Without it, screen readers may attempt to read the SVG path data or generic icon names.
+</Tip>
+
+---
+
+## Keyboard-Hostile UX
+
+<Info>
+  **Medium impact** — Custom widgets that only work with a mouse exclude keyboard-only users and power users.
+</Info>
+
+Custom dropdowns, date pickers, and menu components are frequently implemented as mouse-only interactions. They close on `onBlur` before the user can tab into the menu, or they use `onClick` handlers on `<div>` elements with no keyboard equivalent.
+
+### Common violations
+
+```tsx
+// Antipattern: div-based menu with no keyboard support
+<div onClick={toggleMenu} className="cursor-pointer">
+  Options
+</div>
+{isOpen && (
+  <div>
+    {options.map(o => (
+      // onClick only — not keyboard accessible
+      <div key={o.id} onClick={() => selectOption(o)}>{o.label}</div>
+    ))}
+  </div>
+)}
+```
+
+### The fix
+
+```tsx
+// Correct: button element + role="menu" + keyboard handlers
+<button
+  aria-haspopup="menu"
+  aria-expanded={isOpen}
+  onClick={toggleMenu}
+  onKeyDown={e => e.key === "Escape" && setIsOpen(false)}
+>
+  Options
+</button>
+{isOpen && (
+  <ul role="menu">
+    {options.map(o => (
+      <li key={o.id} role="menuitem">
+        <button
+          onKeyDown={e => {
+            if (e.key === "Enter" || e.key === " ") selectOption(o);
+            if (e.key === "Escape") setIsOpen(false);
+          }}
+          onClick={() => selectOption(o)}
+        >
+          {o.label}
+        </button>
+      </li>
+    ))}
+  </ul>
+)}
+```
+
+## Testing for accessibility
+
+<AccordionGroup>
+  <Accordion title="Automated testing tools">
+    Automated tools catch roughly 30–40% of accessibility issues. Use them as a baseline, not a complete test.
+
+    - **axe DevTools** (browser extension) — most comprehensive free checker
+    - **Lighthouse** (Chrome DevTools) — quick overview, good for CI
+    - **`mint a11y`** — Mintlify CLI check for documentation pages
+    - **eslint-plugin-jsx-a11y** — catches issues at write time
+  </Accordion>
+
+  <Accordion title="Manual testing checklist">
+    - Tab through every interactive element. Is the focus order logical?
+    - Check every focus indicator is visible (not hidden with `outline: none` without replacement).
+    - Test every modal, dropdown, and dialog with only the keyboard.
+    - Verify every image has descriptive alt text.
+    - Check all color combinations with a contrast ratio tool.
+    - Test with a screen reader (NVDA/Firefox on Windows, VoiceOver/Safari on macOS).
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,148 @@
+---
+title: "Browsing Patterns"
+description: "How to navigate the Bad UI library — searching by keyword, filtering by category and impact, and reading the three-layer detail page structure."
+---
+
+The library is the primary way to explore the Bad UI catalog. This page explains how to find patterns efficiently and how to get the most from each detail page.
+
+## Finding patterns
+
+### Keyword search
+
+The search bar at the top of the library page filters results in real time as you type. It matches against:
+
+- `title` — the human-readable name of the antipattern
+- `excerpt` — the one-sentence description shown on each card
+
+**Useful search terms:**
+
+| If you are looking for... | Try searching... |
+|---|---|
+| Password UX problems | `password`, `validation` |
+| Accessibility violations | `contrast`, `aria`, `focus`, `keyboard` |
+| Deceptive design | `dark`, `cancellation`, `confirm` |
+| Mobile-specific issues | `tap`, `scroll`, `mobile`, `touch` |
+| Error handling | `error`, `toast`, `feedback`, `state` |
+
+### Category filter
+
+The category dropdown restricts results to one of the 12 top-level groups. This is the fastest way to audit a specific surface of your product.
+
+<AccordionGroup>
+  <Accordion title="All 12 categories">
+    - Forms
+    - Navigation
+    - Accessibility
+    - Responsive & Mobile
+    - Feedback & States
+    - Layout & Spacing
+    - Typography
+    - Dark Patterns
+    - Loading & Timeouts
+    - Control Theatre
+    - Notification Spam
+    - Broken Micro-UX
+
+    Full descriptions for each category are in [Pattern Categories](/features/categories).
+  </Accordion>
+</AccordionGroup>
+
+### Impact filter
+
+The impact filter shows only patterns at a specific severity level.
+
+| Level | When to use |
+|---|---|
+| **Critical** | Blocking issues — patterns that prevent task completion, cause data loss, or create legal exposure |
+| **High** | Major friction — patterns that degrade the experience for a substantial user segment |
+| **Medium** | Noticeable problems — workarounds exist but users notice the friction |
+| **Low** | Minor annoyances — low user impact, address after higher priorities |
+
+<Tip>
+  Start with **Critical** + **Accessibility** to find the highest-severity, most clearly remediable patterns.
+</Tip>
+
+## Reading a detail page
+
+Each detail page at `/antipatterns/[slug]` is organized into three progressive layers. You can read them top-to-bottom or jump to the layer most relevant to your current task.
+
+### Layer 1: Observation
+
+The observation layer answers: *what does this pattern look like in practice?*
+
+<Tabs>
+  <Tab title="Bad state">
+    The `bad_description` field describes what the broken UI does. It focuses on the user's experience — what they see, what they try to do, and where the interaction breaks down.
+
+    Example from **Ephemeral Toast Errors**:
+    > "An error toast appears for 2 seconds, then fades out. If the user missed it, there is no way to recall the message. The form remains submittable, giving no indication that the previous attempt failed."
+  </Tab>
+  <Tab title="Good state">
+    The `good_description` field shows the corrected behavior for direct comparison.
+
+    Example from **Ephemeral Toast Errors**:
+    > "Errors are displayed inline, anchored to the triggering form field or action button, and persist until the user takes corrective action or explicitly dismisses them."
+  </Tab>
+  <Tab title="Impact stat">
+    The `user_story` or `stat_line` field provides a quantified real-world impact statement drawn from research.
+
+    Example: "52% of users do not re-attempt a form after a transient error message they cannot recall."
+  </Tab>
+</Tabs>
+
+### Layer 2: Justification
+
+The justification layer answers: *why does this cause harm?*
+
+**`why`** — the root cause explanation. This covers the cognitive, perceptual, or accessibility mechanism being violated. It is written for a developer or designer who needs to understand the *reason*, not just the symptom.
+
+**`business_impact`** — the downstream consequence for the product. This may reference conversion rate data, support ticket volume, churn risk, or legal exposure (e.g. ADA compliance).
+
+**`wcag_refs`** — an array of WCAG 2.1 success criteria IDs. Each is rendered as a linked reference. For example:
+- `1.4.3` — Contrast (Minimum)
+- `2.1.1` — Keyboard
+- `1.3.1` — Info and Relationships
+- `2.5.5` — Target Size
+
+**`nielsen_refs`** — an array of Nielsen heuristic references. For example:
+- `#1` — Visibility of system status
+- `#9` — Help users recognize, diagnose, and recover from errors
+
+<Info>
+  Not every pattern has WCAG refs. Patterns in Dark Patterns and Control Theatre categories are typically mapped to Nielsen heuristics rather than WCAG criteria.
+</Info>
+
+### Layer 3: Implementation
+
+The implementation layer answers: *how do I fix it?*
+
+**`code_fix`** — a working code snippet in the relevant language or framework (usually TypeScript/React, matching the project's Next.js 16 + React 19 stack). The fix is minimal and focused — it shows only the change needed, not a full component rewrite.
+
+**`pro_tip`** — an expert recommendation for going beyond the minimum fix. This might point to a library, a design system pattern, or a testing technique.
+
+Example from **The Invisible Close Button** (Dark Patterns, Critical):
+
+```tsx
+// Ensure the close button is always visible and meets contrast requirements
+// Use a solid background rather than relying on the modal overlay
+<button
+  aria-label="Close dialog"
+  className="absolute top-4 right-4 p-2 rounded bg-white/90 text-gray-900
+             hover:bg-white focus-visible:ring-2 focus-visible:ring-blue-500"
+  onClick={onClose}
+>
+  <X size={20} aria-hidden="true" />
+</button>
+```
+
+`pro_tip`: "Add an `onKeyDown` handler to the modal backdrop that closes on Escape, and test with a screen reader to confirm the dialog role and label are announced correctly."
+
+## Navigating between patterns
+
+- Use the browser back button to return to the library with your filters intact
+- Related patterns are often linked within the `why` or `pro_tip` text
+- The category shown on the detail page links back to the library pre-filtered to that category
+
+<Note>
+  The library shows only patterns where `published = true` in the Supabase `public.antipatterns` table. Unpublished patterns are not accessible via the UI.
+</Note>

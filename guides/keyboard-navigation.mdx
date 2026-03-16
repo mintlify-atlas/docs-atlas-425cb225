@@ -1,0 +1,274 @@
+---
+title: "Keyboard Navigation"
+description: "Ensure every interactive element is reachable and operable via keyboard alone. No keyboard traps. Required by WCAG 2.1.1."
+---
+
+<Note>
+  **WCAG 2.1.1 — Keyboard.** All functionality must be operable through a keyboard interface without requiring specific timing for individual keystrokes, except where the underlying function requires input that depends on the path of the user's movement.
+</Note>
+
+## The quick rule
+
+Every interactive element must be reachable and operable via keyboard alone. No keyboard traps — users must always be able to move focus out of any component using standard keys.
+
+## Why keyboard navigation matters
+
+Keyboard access is not only for users with motor disabilities. It is the foundation of:
+
+- **Screen reader users** — NVDA, JAWS, and VoiceOver all depend on keyboard navigation to traverse a page.
+- **Power users** — Developers, data analysts, and productivity-focused users prefer hands-on-keyboard workflows.
+- **Switch access and voice control users** — These assistive technologies synthesise keyboard events.
+- **Temporary motor impairment** — A broken arm, repetitive strain injury, or trackpad failure all push users toward keyboard-only interaction.
+
+A page that fails keyboard navigation is inaccessible to a significant portion of your audience and fails a WCAG Level A criterion — the baseline.
+
+## Rule 1 — Add :focus-visible styles, never remove outline
+
+`outline: none` is one of the most common accessibility regressions in production CSS. When focus indicators are removed, keyboard users lose all sense of where they are on the page.
+
+`:focus-visible` applies only when the browser determines the user is navigating by keyboard (not mouse clicks), so you can style for keyboard users without affecting mouse users.
+
+<Tabs>
+  <Tab title="Bad">
+    ```css
+    /* Removes the focus ring for everyone */
+    *:focus {
+      outline: none;
+    }
+
+    /* Also bad: hides it but provides no replacement */
+    button:focus {
+      outline: 0;
+    }
+    ```
+  </Tab>
+  <Tab title="Good — CSS">
+    ```css
+    /* Remove the browser default only when a custom style is provided */
+    :focus {
+      outline: none;
+    }
+
+    /* Apply a visible ring only for keyboard navigation */
+    :focus-visible {
+      outline: 2px solid oklch(0.5 0.2 265);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    /* High-contrast mode support */
+    @media (forced-colors: active) {
+      :focus-visible {
+        outline: 3px solid ButtonText;
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Good — Tailwind CSS v4">
+    ```css
+    /* globals.css */
+    @layer base {
+      :focus {
+        @apply outline-none;
+      }
+
+      :focus-visible {
+        @apply outline-2 outline-offset-2 outline-blue-600 rounded-sm;
+      }
+    }
+    ```
+
+    ```tsx
+    /* Composable focus utility class for custom components */
+    const focusRing = [
+      'focus:outline-none',
+      'focus-visible:ring-2',
+      'focus-visible:ring-blue-600',
+      'focus-visible:ring-offset-2',
+    ].join(' ');
+
+    export function Button({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+      return (
+        <button className={`${focusRing} px-4 py-2 rounded-md`} {...props}>
+          {children}
+        </button>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+  The focus ring must have a contrast ratio of at least 3:1 against the adjacent colours (WCAG 1.4.11). A 2 px solid outline with a 2 px offset creates a 4 px visual area — enough to be clearly perceivable.
+</Tip>
+
+## Rule 2 — Use tabindex="0" for custom interactive widgets
+
+Native HTML elements (`<button>`, `<a>`, `<input>`, `<select>`) are focusable and keyboard-operable by default. Custom widgets built from `<div>` or `<span>` are not — they need explicit keyboard support.
+
+<Tabs>
+  <Tab title="Bad — div as button">
+    ```tsx
+    /* Not focusable, not operable, no role */
+    function BadButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+      return (
+        <div
+          className="px-4 py-2 bg-blue-600 text-white rounded cursor-pointer"
+          onClick={onClick}
+        >
+          {children}
+        </div>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — use native button">
+    ```tsx
+    /* Prefer native elements — they come with keyboard support for free */
+    function GoodButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+      return (
+        <button
+          type="button"
+          className="px-4 py-2 bg-blue-600 text-white rounded focus-visible:ring-2 focus-visible:ring-blue-800"
+          onClick={onClick}
+        >
+          {children}
+        </button>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Custom widget with tabindex">
+    ```tsx
+    /* When you must use a non-native element (e.g. a custom card that opens a panel) */
+    function SelectableCard({ label, onSelect }: { label: string; onSelect: () => void }) {
+      function handleKeyDown(e: React.KeyboardEvent) {
+        // Enter and Space activate the widget (matching native button behaviour)
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect();
+        }
+      }
+
+      return (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={label}
+          onClick={onSelect}
+          onKeyDown={handleKeyDown}
+          className="p-4 border rounded cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          {label}
+        </div>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Warning>
+  Do not use `tabindex="1"` or higher positive values. They hijack the natural tab order and create confusing navigation sequences. `tabindex="0"` inserts the element into the natural order. `tabindex="-1"` removes it from tab order but allows programmatic focus via `.focus()`.
+</Warning>
+
+## Rule 3 — Test with Tab, Shift+Tab, Enter, Space, and Arrow keys
+
+Testing keyboard navigation manually is the most reliable method. Automated tools miss many keyboard traps and missing handlers.
+
+<Steps>
+  <Step title="Start at the top of the page">
+    Click outside the page content (e.g. the browser address bar), then press **Tab** once to move focus into the page. Verify the first focused element is logical — typically the skip-to-main-content link or the first interactive element in the header.
+  </Step>
+  <Step title="Tab through all interactive elements">
+    Press **Tab** repeatedly. Every link, button, input, select, checkbox, radio, and custom widget must receive focus in a logical reading order. Focus must never disappear (invisible focus) or become stuck.
+  </Step>
+  <Step title="Activate elements with Enter and Space">
+    On each focused element, press **Enter** (activates links, submits forms, activates buttons) and **Space** (activates buttons, toggles checkboxes). Both must work where applicable. Verify the expected outcome occurs.
+  </Step>
+  <Step title="Navigate backwards with Shift+Tab">
+    Hold **Shift** and press **Tab** to move backwards through the focus order. The sequence must be the reverse of Tab order. Verify you can reach and escape every component.
+  </Step>
+  <Step title="Test Arrow key navigation within composite widgets">
+    Inside radio groups, tab panels, menus, listboxes, and carousels: **Arrow keys** (not Tab) should move between options. Tab should leave the widget entirely. Verify this is the case.
+  </Step>
+  <Step title="Check modal focus traps">
+    Open any modal dialog. Focus must be trapped inside the modal while it is open — Tab must not escape to the underlying page. Press **Escape** to close the modal. Verify focus returns to the element that triggered the modal.
+  </Step>
+</Steps>
+
+## Common keyboard traps
+
+<AccordionGroup>
+  <Accordion title="Modal dialogs without focus trapping">
+    When a modal opens, focus must move inside it and stay there until the modal closes. Without a focus trap, Tab will cycle back into the document behind the modal, which is confusing and potentially dangerous for screen reader users who cannot see the page is visually obscured.
+
+    ```tsx
+    import { useEffect, useRef } from 'react';
+
+    function Modal({ open, onClose, children }: {
+      open: boolean;
+      onClose: () => void;
+      children: React.ReactNode;
+    }) {
+      const dialogRef = useRef<HTMLDialogElement>(null);
+
+      useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        if (open) {
+          dialog.showModal(); // Native <dialog> provides focus trap automatically
+        } else {
+          dialog.close();
+        }
+      }, [open]);
+
+      return (
+        <dialog
+          ref={dialogRef}
+          onClose={onClose}
+          className="rounded-lg p-6 max-w-md w-full"
+        >
+          {children}
+          <button type="button" onClick={onClose} className="mt-4 focus-visible:ring-2">
+            Close
+          </button>
+        </dialog>
+      );
+    }
+    ```
+
+    <Tip>Use the native `<dialog>` element — it provides a built-in focus trap and `Escape` key handling without a dependency.</Tip>
+  </Accordion>
+  <Accordion title="Custom dropdown menus">
+    A dropdown triggered by a button must manage focus explicitly. When open, Arrow keys navigate options. Escape closes the menu and returns focus to the trigger button. Tab closes the menu and moves focus to the next element.
+
+    The ARIA `menu` role is strict — only use it for application menus that mirror OS menu behaviour. For navigation and option lists, use `listbox` or `combobox` instead.
+  </Accordion>
+  <Accordion title="Infinite scroll without keyboard access to loaded content">
+    Content loaded by infinite scroll is often unreachable by keyboard because focus never moves to the new items. Either provide a keyboard-accessible "Load more" button that receives focus, or use `aria-live="polite"` to announce that new content has loaded so users know to Tab forward.
+  </Accordion>
+</AccordionGroup>
+
+## ARIA patterns for common widgets
+
+| Widget | Role | Tab behaviour | Arrow behaviour | Activate |
+|--------|------|--------------|----------------|----------|
+| Button | `button` | Receives focus | — | Enter, Space |
+| Link | `link` | Receives focus | — | Enter |
+| Checkbox | `checkbox` | Receives focus | — | Space |
+| Radio group | `radiogroup` / `radio` | Tab to group | ↑↓ within group | Space |
+| Combobox | `combobox` | Receives focus | ↑↓ in list | Enter selects |
+| Menu | `menu` / `menuitem` | Tab leaves menu | ↑↓ within menu | Enter, Space |
+| Dialog | `dialog` | Trapped inside | — | Esc closes |
+| Tab panel | `tablist` / `tab` | Tab to tablist | ←→ between tabs | Enter / auto-activate |
+
+## Checklist
+
+<Check>All interactive elements are reachable using Tab alone.</Check>
+<Check>`:focus-visible` styles are present and clearly visible — `outline: none` is never used without a replacement.</Check>
+<Check>Focus rings meet 3:1 contrast ratio against adjacent colours.</Check>
+<Check>Custom interactive elements have `tabindex="0"`, an appropriate ARIA `role`, and keyboard event handlers for Enter/Space.</Check>
+<Check>Modal dialogs trap focus when open and return focus to the trigger element when closed.</Check>
+<Check>Arrow key navigation is implemented for composite widgets (menus, radio groups, tab panels).</Check>
+<Check>Tab order follows the visual reading order — no positive `tabindex` values are used.</Check>
+<Check>The page has been manually tested by tabbing through every interactive element.</Check>

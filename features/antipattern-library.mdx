@@ -1,0 +1,151 @@
+---
+title: "Antipattern Library"
+description: "A searchable, filterable catalog of 120+ UI antipatterns across 12 categories, each with structured observation, justification, and implementation sections."
+---
+
+The antipattern library is the core of Bad UI. It catalogs 120+ documented UI antipatterns drawn from real-world products, each mapped to WCAG success criteria and Nielsen heuristics.
+
+## Browsing the catalog
+
+Every pattern in the library is stored in the `public.antipatterns` Supabase table and is publicly readable when `published = true`. The library page fetches all published patterns and renders them as filterable cards.
+
+### Filter controls
+
+<AccordionGroup>
+  <Accordion title="Keyword search">
+    The search input matches against `title` and `excerpt` fields. Searches are client-side once the page has loaded, so results update instantly as you type.
+
+    Example queries: `password`, `contrast`, `scroll`, `toast`, `aria`
+  </Accordion>
+  <Accordion title="Category filter">
+    A dropdown lets you restrict results to one of 12 categories. The full list is documented in [Pattern Categories](/features/categories).
+  </Accordion>
+  <Accordion title="Impact filter">
+    Patterns are tagged with one of four impact levels:
+
+    | Level | Meaning |
+    |---|---|
+    | Critical | Blocks task completion or causes data loss |
+    | High | Significantly degrades the experience for a large user segment |
+    | Medium | Noticeable friction; workarounds exist |
+    | Low | Minor annoyance; limited user impact |
+  </Accordion>
+</AccordionGroup>
+
+## Pattern cards
+
+Each card in the library grid displays:
+
+- **Title** — the human-readable name of the antipattern (e.g. "Schizophrenic Password Validation")
+- **Category** — one of the 12 top-level groups (e.g. Forms, Dark Patterns, Accessibility)
+- **Impact badge** — Critical, High, Medium, or Low
+- **Excerpt** — a one-sentence description of the problem
+- **Cover image** — loaded from `cover_url` when available
+
+Clicking a card navigates to `/antipatterns/[slug]`.
+
+## Detail page structure
+
+Each antipattern detail page is divided into three progressive layers.
+
+<Tabs>
+  <Tab title="Observation">
+    The observation layer shows what the antipattern looks like in practice.
+
+    | Field | Description |
+    |---|---|
+    | `bad_description` | What the broken UI does and why users notice it |
+    | `good_description` | The corrected behavior for direct comparison |
+    | `user_story` / `stat_line` | A quantified real-world impact statement |
+
+    Example from **Insufficient Text Contrast**:
+    > `bad_description`: "Body text rendered at a 1.9:1 contrast ratio against a light grey background. Users with low vision cannot distinguish the text from the background at any font size."
+    >
+    > `good_description`: "Body text meeting a minimum 4.5:1 contrast ratio for normal text (3:1 for large text), verified with a contrast checker before shipping."
+  </Tab>
+  <Tab title="Justification">
+    The justification layer explains why the pattern causes harm.
+
+    | Field | Description |
+    |---|---|
+    | `why` | Root cause and the cognitive or accessibility mechanism being violated |
+    | `business_impact` | Effect on conversion rate, support volume, churn, or legal exposure |
+    | `wcag_refs` | Array of WCAG 2.1 success criteria IDs (e.g. `["1.4.3", "1.4.6"]`) |
+    | `nielsen_refs` | Array of Nielsen heuristic names or numbers |
+
+    <Note>
+      `wcag_refs` and `nielsen_refs` are stored as `text[]` arrays in Supabase and rendered as linked references on the detail page.
+    </Note>
+  </Tab>
+  <Tab title="Implementation">
+    The implementation layer gives you the fix.
+
+    | Field | Description |
+    |---|---|
+    | `code_fix` | A working code snippet demonstrating the corrected implementation |
+    | `pro_tip` | An expert recommendation for going beyond the minimum fix |
+
+    Example code fix from **Schizophrenic Password Validation** (Forms):
+
+    ```tsx
+    // Validate on submit, not on blur
+    // Show all unmet rules simultaneously — never hide previously shown errors
+    const [errors, setErrors] = useState<string[]>([]);
+
+    function validatePassword(value: string): string[] {
+      const rules = [
+        { test: value.length >= 8, msg: "At least 8 characters" },
+        { test: /[A-Z]/.test(value), msg: "One uppercase letter" },
+        { test: /[0-9]/.test(value), msg: "One number" },
+      ];
+      return rules.filter(r => !r.test).map(r => r.msg);
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Data model
+
+The `DbAntipattern` TypeScript interface mirrors the `public.antipatterns` table:
+
+```typescript
+export interface DbAntipattern {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  impact: "Critical" | "High" | "Medium" | "Low";
+  cover_url: string | null;
+  wcag_refs?: string[];
+  nielsen_refs?: string[];
+  code_fix?: string | null;
+  stat_line?: string | null;
+  why?: string | null;
+  bad_description?: string | null;
+  good_description?: string | null;
+  business_impact?: string | null;
+  pro_tip?: string | null;
+  user_story?: string | null;
+}
+```
+
+## Known patterns
+
+A selection of documented patterns currently in the catalog:
+
+| Slug | Title | Category | Impact |
+|---|---|---|---|
+| `invisible-close` | The Invisible Close Button | Dark Patterns | Critical |
+| `swapped-buttons` | Swapped Confirm / Destructive Buttons | Feedback | Critical |
+| `password-validation` | Schizophrenic Password Validation | Forms | High |
+| `cancellation-labyrinth` | Subscription Cancellation Labyrinth | Dark Patterns | High |
+| `insufficient-contrast` | Insufficient Text Contrast | Accessibility | High |
+| `scroll-hijacking` | Scroll Hijacking Hero | Navigation | High |
+| `infinite-scroll-trap` | Infinite Scroll Footer Trap | Navigation | Medium |
+| `date-picker-hell` | Birthday Date Picker from Hell | Forms | Medium |
+| `ephemeral-toasts` | Ephemeral Toast Errors | Feedback | Medium |
+
+<Info>
+  The full catalog contains 120+ patterns. Use the category and impact filters in the library to explore the complete set.
+</Info>

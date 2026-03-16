@@ -1,0 +1,227 @@
+---
+title: "Responsive & Mobile"
+description: "Mobile antipatterns: undersized tap targets, horizontal overflow, illegible font sizes, and fixed layouts that ignore small screens."
+---
+
+Mobile antipatterns are especially damaging because they affect the majority of web traffic. Over 60% of global web traffic is mobile, and mobile users have higher abandonment tolerance — they leave immediately when an interface fights them.
+
+<Info>
+  WCAG 2.5.5 (Level AAA) recommends touch targets of at least 44×44 CSS pixels. WCAG 2.5.8 (Level AA, 2.2+) sets a minimum of 24×24 CSS pixels with at least 24px spacing between adjacent targets. The iOS Human Interface Guidelines and Android Material Design both recommend 44×44pt minimum.
+</Info>
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Undersized Tap Targets" icon="triangle-alert" color="#D97706" href="#undersized-tap-targets">
+    **High impact.** 8px icon buttons. Average human fingertip is 44–57px wide. Results in chronic mis-taps and frustration.
+  </Card>
+  <Card title="Horizontal Overflow" icon="circle-alert" color="#2563EB" href="#horizontal-overflow">
+    **Medium impact.** Fixed-width containers cause a horizontal scrollbar on mobile, breaking the entire layout experience.
+  </Card>
+  <Card title="Illegible Font Sizes" icon="circle-alert" color="#2563EB" href="#illegible-font-sizes">
+    **Medium impact.** 9–11px body text on mobile. The effective minimum for comfortable reading on a small screen is 16px.
+  </Card>
+  <Card title="Fixed Viewport Meta" icon="circle-alert" color="#2563EB" href="#fixed-viewport-meta">
+    **Medium impact.** `user-scalable=no` prevents users from zooming. Blocks WCAG 1.4.4 Resize Text.
+  </Card>
+</CardGroup>
+
+---
+
+## Undersized Tap Targets
+
+<Warning>
+  **High impact** — The average human fingertip contact area is 44–57px wide. An 8px target requires sub-millimeter precision.
+</Warning>
+
+**Why it exists:** Designers specify icon sizes in points that look proportional on desktop. Developers implement them without adding padding for touch area expansion.
+
+### The problem
+
+```tsx
+// Antipattern: 8px visual + no touch padding = impossible to tap
+<button className="p-0">
+  <X className="size-2" /> {/* 8px × 8px */}
+</button>
+```
+
+The interactive area is 8×8 pixels. The user must hit a target smaller than a period character with their fingertip.
+
+### The fix
+
+Expand the touch area using padding. The visual size of the icon can remain small; the interactive area must meet the minimum.
+
+```tsx
+// Correct: 44x44 minimum touch target
+<button
+  className="flex items-center justify-center p-3" // p-3 = 12px padding, total 44px with size-5 icon
+  aria-label="Close"
+>
+  <X className="size-5" aria-hidden="true" /> {/* 20px icon */}
+</button>
+```
+
+For inline elements where padding would break layout, use the CSS `min-width` / `min-height` approach:
+
+```css
+/* Minimum touch target via CSS without affecting visual layout */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+```
+
+```tsx
+// Tailwind equivalent
+<button className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center">
+  <X className="size-4" aria-hidden="true" />
+  <span className="sr-only">Close</span>
+</button>
+```
+
+<Tip>
+  Add a global CSS rule to ensure all interactive elements meet the minimum: `a, button { min-height: 44px; min-width: 44px; }` applied via a reset stylesheet. Override for specific elements like inline text links where this would be inappropriate.
+</Tip>
+
+---
+
+## Horizontal Overflow
+
+<Info>
+  **Medium impact** — A horizontal scrollbar on a page that should not scroll horizontally breaks the entire layout contract.
+</Info>
+
+**Why it exists:** Fixed pixel widths set on components during desktop development. Tables with many columns. Images without `max-width: 100%`.
+
+### The problem
+
+```tsx
+// Antipattern: fixed-width container overflows on small screens
+<div className="w-[1200px]">
+  {/* Content designed for 1200px desktop */}
+</div>
+```
+
+```css
+/* Also problematic: absolute positioning without bounds */
+.hero-image {
+  width: 1400px;
+  left: -200px;
+}
+```
+
+### The fix
+
+```tsx
+// Correct: responsive max-width with full-width on small screens
+<div className="w-full max-w-5xl mx-auto px-4">
+  {/* Content */}
+</div>
+```
+
+For data tables that genuinely need many columns:
+
+```tsx
+// Horizontal scroll within a scoped container, not the whole page
+<div className="overflow-x-auto" role="region" aria-label="Data table" tabIndex={0}>
+  <table className="min-w-[800px] w-full">
+    {/* table content */}
+  </table>
+</div>
+```
+
+<Note>
+  Add `overflow-x: hidden` to the `<html>` or `<body>` element only as a last resort and only after fixing the root cause. It hides the symptom (the scrollbar) while leaving the overflow in place, which can cause other layout issues.
+</Note>
+
+---
+
+## Illegible Font Sizes
+
+<Info>
+  **Medium impact** — Sub-12px text on mobile is effectively unreadable without zooming, which most users will not do.
+</Info>
+
+**Why it exists:** CSS font sizes set in `px` on desktop look reasonable at 100% zoom. When copied to mobile breakpoints without adjustment, they become illegible on small high-density displays.
+
+### Minimum font sizes by use
+
+| Use | Minimum | Recommended |
+|---|---|---|
+| Body text | 16px | 16–18px |
+| Captions, labels | 12px | 14px |
+| Legal / footnotes | 11px | 12px |
+| Never use | — | Under 11px for any rendered text |
+
+```tsx
+// Antipattern: 9px body text
+<p className="text-[9px]">
+  This is body copy.
+</p>
+
+// Correct: 16px base, scaling down gracefully for captions
+<p className="text-base">          {/* 16px */}
+  Body copy.
+</p>
+<p className="text-sm">           {/* 14px */}
+  Caption text.
+</p>
+<p className="text-xs">           {/* 12px - absolute minimum */}
+  Legal disclaimer.
+</p>
+```
+
+### Responsive typography
+
+```css
+/* Use fluid typography to scale gracefully between breakpoints */
+body {
+  font-size: clamp(1rem, 1rem + 0.25vw, 1.125rem);
+  line-height: 1.6;
+}
+```
+
+---
+
+## Fixed Viewport Meta
+
+<Warning>
+  **Medium impact** — Blocking zoom is a WCAG 1.4.4 failure and actively harmful to low-vision users.
+</Warning>
+
+```html
+<!-- Antipattern: prevents user zoom -->
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, maximum-scale=1">
+
+<!-- Correct: allow user zoom -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+```
+
+WCAG 1.4.4 (Resize Text, Level AA) requires that text can be resized up to 200% without loss of content or functionality. `user-scalable=no` directly violates this criterion.
+
+## Mobile testing checklist
+
+<AccordionGroup>
+  <Accordion title="Touch target audit">
+    Open Chrome DevTools, enable device emulation, and use the Accessibility panel to inspect minimum bounding boxes of interactive elements. Any element under 24×24px is a failure; under 44×44px is a warning.
+  </Accordion>
+  <Accordion title="Overflow audit">
+    In DevTools with mobile emulation active, open the Console and run:
+
+    ```javascript
+    document.querySelectorAll('*').forEach(el => {
+      if (el.scrollWidth > document.body.offsetWidth) {
+        console.log('Overflow:', el);
+      }
+    });
+    ```
+
+    This identifies every element wider than the viewport.
+  </Accordion>
+  <Accordion title="Font size audit">
+    In Chrome DevTools, open Rendering and enable "Show layout shift regions" alongside "Emulate a mobile viewport". Any text that requires pinch-zoom to read is below threshold.
+  </Accordion>
+</AccordionGroup>

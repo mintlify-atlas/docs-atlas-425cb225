@@ -1,0 +1,232 @@
+---
+title: "Typography"
+description: "Typography antipatterns: 11px body text, line-height 1.0, widows and orphans, and typographic scale violations that make content illegible."
+---
+
+Typography antipatterns do not look broken in a screenshot — they reveal themselves in extended reading. When text is too small, too tight, or too wide, users slow down, make errors, and abandon long-form content. Typography is the interface for most of what a product communicates.
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Sub-minimum Font Size" icon="circle-alert" color="#2563EB" href="#sub-minimum-font-size">
+    **Medium impact.** 11px body text. Effective reading minimum is 16px. Users squint, zoom, or leave.
+  </Card>
+  <Card title="Compressed Line Height" icon="circle-alert" color="#2563EB" href="#compressed-line-height">
+    **Medium impact.** `line-height: 1.0` stacks lines on top of descenders. Paragraph legibility collapses.
+  </Card>
+  <Card title="Widows and Orphans" icon="info" color="#16A34A" href="#widows-and-orphans">
+    **Low impact.** Single words dangling at the end of paragraphs or top of columns break reading flow.
+  </Card>
+  <Card title="Measure Too Wide" icon="circle-alert" color="#2563EB" href="#measure-too-wide">
+    **Medium impact.** 120-character line length on desktop. Readers lose their place when returning to the start of the next line.
+  </Card>
+</CardGroup>
+
+---
+
+## Sub-minimum Font Size
+
+<Info>
+  **Medium impact** — Text below 16px for body copy forces users to zoom or strain, leading to earlier abandonment of long-form content.
+</Info>
+
+**Why it exists:** Designers specify body text at 13–14px in Figma, where high-density Retina displays make small text appear sharp. On standard monitors and mobile devices, the same size is difficult to read.
+
+### Minimum sizes by element
+
+| Element | Minimum | Recommended |
+|---|---|---|
+| Body / paragraph text | 14px | 16–18px |
+| Form labels | 14px | 14–16px |
+| Button labels | 13px | 14–16px |
+| Captions, helper text | 12px | 12–14px |
+| Legal text | 11px | 12px |
+| Never use | — | Under 11px for rendered text |
+
+```css
+/* Antipattern: 11px body text */
+body {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* Correct: 16px base with responsive scaling */
+body {
+  font-size: 1rem;        /* 16px */
+  line-height: 1.6;
+}
+
+/* Optional: fluid scaling between 16px and 18px */
+body {
+  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+}
+```
+
+```tsx
+// Tailwind: avoid text-xs and below for body content
+// text-xs = 12px (caption only)
+// text-sm = 14px (minimum for secondary text)
+// text-base = 16px (body text minimum)
+// text-lg = 18px (comfortable body reading size)
+
+<article>
+  <h1 className="text-3xl font-bold">Article Title</h1>
+  <p className="mt-4 text-base leading-relaxed text-stone-700">
+    {/* 16px, line-height 1.625 — comfortable for extended reading */}
+    Body text content.
+  </p>
+  <p className="mt-2 text-sm text-stone-500">
+    {/* 14px — acceptable for secondary/metadata */}
+    Published March 2026
+  </p>
+</article>
+```
+
+---
+
+## Compressed Line Height
+
+<Info>
+  **Medium impact** — `line-height: 1.0` (equal to font size) causes ascenders and descenders of adjacent lines to visually overlap, collapsing paragraph readability.
+</Info>
+
+**Why it exists:** Developers set `line-height: 1` to create tight headings and forget to reset it for body text.
+
+### Line height recommendations by use
+
+| Use | Minimum | Recommended |
+|---|---|---|
+| Body text / paragraphs | 1.4 | 1.5–1.7 |
+| Subheadings (h3–h4) | 1.2 | 1.3–1.4 |
+| Large headings (h1–h2) | 1.0 | 1.1–1.2 |
+| Captions | 1.3 | 1.4–1.5 |
+
+```css
+/* Antipattern: single-spaced body text */
+p {
+  font-size: 16px;
+  line-height: 1;    /* ascenders and descenders collide */
+}
+
+/* Correct: comfortable line spacing for body text */
+p {
+  font-size: 1rem;
+  line-height: 1.6;  /* 25.6px line height for 16px text */
+}
+
+h1 { line-height: 1.1; }
+h2 { line-height: 1.15; }
+h3 { line-height: 1.3; }
+```
+
+```tsx
+{/* Tailwind line-height utilities */}
+{/* leading-none = 1.0 — headings only */}
+{/* leading-tight = 1.25 — subheadings */}
+{/* leading-snug = 1.375 — medium density */}
+{/* leading-normal = 1.5 — body text minimum */}
+{/* leading-relaxed = 1.625 — comfortable body text */}
+{/* leading-loose = 2.0 — very airy, for specific UI elements */}
+
+<p className="text-base leading-relaxed">
+  Body text with comfortable 1.625 line-height.
+</p>
+<h1 className="text-4xl font-bold leading-tight">
+  Large heading with tight 1.25 line-height.
+</h1>
+```
+
+<Note>
+  WCAG 1.4.8 (Level AAA) recommends a line height of at least 1.5 for body text. WCAG 1.4.12 (Level AA) requires that no information is lost if a user overrides line-height to 1.5 via custom CSS.
+</Note>
+
+---
+
+## Widows and Orphans
+
+**Low impact** — Single words at the end of a paragraph or top of a column break reading rhythm and look unpolished.
+
+A **widow** is a single word (or very short line) at the end of a paragraph. An **orphan** is the first line of a paragraph stranded alone at the bottom of a column.
+
+```css
+/* CSS properties to control widows/orphans in print and multi-column layouts */
+p {
+  orphans: 2;    /* minimum lines at bottom of column before break */
+  widows: 2;     /* minimum lines at top of column after break */
+}
+```
+
+For web layouts, prevent widows with non-breaking spaces or the `text-wrap: balance` property (Chrome 114+, Safari 17.4+):
+
+```css
+/* Modern: use text-wrap: balance on headings */
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+/* For body paragraphs where one-word last lines are unacceptable */
+p {
+  text-wrap: pretty; /* Chrome 117+: avoids widows automatically */
+}
+```
+
+---
+
+## Measure Too Wide
+
+<Info>
+  **Medium impact** — Line lengths over 80 characters require the reader's eye to travel far to find the start of the next line, causing tracking errors and slowing reading.
+</Info>
+
+Optimal line length (measure) for body text is **60–75 characters**, including spaces. This corresponds to roughly 30–35em at typical font sizes.
+
+```css
+/* Antipattern: full-width text on large screens */
+.content {
+  width: 100%;
+  /* On a 1400px monitor: ~180 characters per line */
+}
+
+/* Correct: constrain measure for body text */
+.content {
+  max-width: 65ch;     /* 65 characters — optimal reading width */
+  margin: 0 auto;
+}
+```
+
+```tsx
+{/* Tailwind: max-w-prose = max-width: 65ch */}
+<article>
+  <div className="mx-auto max-w-prose">
+    <p className="text-base leading-relaxed text-stone-700">
+      Article body text constrained to 65ch for optimal readability.
+    </p>
+  </div>
+</article>
+```
+
+## Typography system example
+
+A minimal, WCAG-compliant typographic system:
+
+```tsx
+// typography.ts — design tokens for a consistent type scale
+export const typeScale = {
+  // Headings
+  h1: "text-4xl font-bold leading-tight tracking-tight text-stone-900",
+  h2: "text-3xl font-semibold leading-snug text-stone-900",
+  h3: "text-2xl font-semibold leading-snug text-stone-900",
+  h4: "text-xl font-semibold leading-normal text-stone-800",
+  // Body
+  body: "text-base leading-relaxed text-stone-700",
+  bodyLarge: "text-lg leading-relaxed text-stone-700",
+  // Supporting
+  caption: "text-sm leading-normal text-stone-500",
+  label: "text-sm font-medium text-stone-700",
+  legal: "text-xs leading-normal text-stone-400",
+} as const;
+```
+
+<Tip>
+  Set your typographic scale as CSS custom properties or Tailwind design tokens at the start of the project. Retrofitting typography is expensive — you will touch every component in the codebase.
+</Tip>

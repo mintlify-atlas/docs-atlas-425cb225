@@ -1,0 +1,133 @@
+---
+title: "Impact Levels"
+description: "How the Bad UI catalog rates antipattern severity — from Critical patterns that cause immediate abandonment to Low-impact polish issues."
+---
+
+Every antipattern in the catalog is assigned one of four impact levels. The rating reflects the severity of the user experience harm, not the difficulty of the fix. A one-line CSS change can be Critical-impact; a complex architectural decision can be Low-impact.
+
+<Warning>
+  Impact level is not a priority queue. A Critical pattern in a rarely-visited admin panel may warrant less urgency than a Medium pattern on your main conversion flow.
+</Warning>
+
+## The four levels
+
+<CardGroup cols={2}>
+  <Card title="Critical" icon="circle-x" color="#DC2626">
+    Severe usability roadblock. High risk of immediate abandonment. Users cannot complete the intended action or are actively misled into destructive outcomes. Fix before next deploy.
+  </Card>
+  <Card title="High" icon="triangle-alert" color="#D97706">
+    Major friction point. Significantly degrades user satisfaction and measurably increases task time or error rate. Fix in current sprint.
+  </Card>
+  <Card title="Medium" icon="circle-alert" color="#2563EB">
+    Consistent annoyance. Slows users and erodes trust over repeated exposure. Schedule fix in upcoming cycle.
+  </Card>
+  <Card title="Low" icon="info" color="#16A34A">
+    Minor polish issue. Mostly aesthetic or edge-case friction. Address during refactor passes.
+  </Card>
+</CardGroup>
+
+## Detailed definitions
+
+<AccordionGroup>
+  <Accordion title="Critical — Severe usability roadblock" icon="circle-x" defaultOpen={true}>
+    Critical patterns create a direct barrier to task completion or actively cause user harm (such as accidental data deletion). They are characterized by:
+
+    - **Immediate abandonment risk** — users leave rather than struggle through
+    - **Irreversible consequences** — accidental destructive actions with no undo
+    - **Near-total failure rate** — the majority of users fail on first attempt
+    - **Accessibility exclusion** — pattern makes the interface unusable for a protected class
+
+    **Response:** Fix before next production deployment. If immediate fix is not feasible, add a temporary mitigation (e.g., a confirmation dialog) while the root cause is addressed.
+
+    **Real examples from the catalog:**
+
+    | Antipattern | Evidence |
+    |---|---|
+    | [Swapped Confirm / Destructive Buttons](/reference/categories/feedback) | 23% accidental deletion rate |
+    | [The Invisible Close Button](/reference/categories/dark-patterns) | 99% fail on first try; 1.3:1 contrast ratio |
+  </Accordion>
+
+  <Accordion title="High — Major friction point">
+    High-impact patterns do not necessarily block task completion, but they impose significant cognitive or physical cost. They are characterized by:
+
+    - **Measurable drop-off** — quantifiable increase in abandonment or error rate
+    - **Repeated failure loops** — users must attempt the same action multiple times
+    - **Trust erosion** — users begin to doubt the product's reliability
+    - **WCAG AA violations** — pattern fails at least one Level AA success criterion
+
+    **Response:** Include in the current sprint or the next scheduled release.
+
+    **Real examples from the catalog:**
+
+    | Antipattern | Evidence |
+    |---|---|
+    | [Schizophrenic Password Validation](/reference/categories/forms) | 6.4 average retries; 34% drop-off |
+    | [Scroll Hijacking Hero](/reference/categories/navigation) | Users abandon within 4 seconds |
+    | [Insufficient Text Contrast](/reference/categories/accessibility) | 45% of users over 50 cannot read subtext |
+    | [Subscription Cancellation Labyrinth](/reference/categories/dark-patterns) | 8.5 min to cancel vs. 12 sec to sign up |
+  </Accordion>
+
+  <Accordion title="Medium — Consistent annoyance">
+    Medium-impact patterns are felt over repeated use. Individual encounters may be tolerable, but the cumulative effect degrades satisfaction and increases churn. They are characterized by:
+
+    - **Task time inflation** — operation takes 2–10× longer than necessary
+    - **Workaround adoption** — users develop habits to avoid the broken path
+    - **Negative perception** — users describe the product as "clunky" or "annoying"
+    - **WCAG A violations** — pattern may fail Level A in specific contexts
+
+    **Response:** Schedule in an upcoming improvement cycle. Document the pattern so it is not reproduced.
+
+    **Real examples from the catalog:**
+
+    | Antipattern | Evidence |
+    |---|---|
+    | [Birthday Date Picker from Hell](/reference/categories/forms) | 90-second average completion on iOS |
+    | [Infinite Scroll Footer Trap](/reference/categories/navigation) | Footer is structurally unreachable |
+    | [Ephemeral Toast Errors](/reference/categories/feedback) | Error visible for only 1.2 seconds |
+  </Accordion>
+
+  <Accordion title="Low — Minor polish issue">
+    Low-impact patterns represent aesthetic inconsistencies or edge-case friction that most users will not notice in normal operation. They are characterized by:
+
+    - **Narrow exposure** — affects a small percentage of users or rare interactions
+    - **No task failure** — users complete their goal despite the issue
+    - **Perception gap** — may only be noticed by power users or accessibility-conscious users
+
+    **Response:** Address during refactor passes, design system updates, or when working in the affected area for other reasons.
+  </Accordion>
+</AccordionGroup>
+
+## Impact vs. effort matrix
+
+Use the impact level alongside implementation effort to prioritize your backlog.
+
+```
+          Low Effort          High Effort
+Critical  Fix immediately      Fix immediately + interim mitigation
+High      Fix this sprint      Plan for next sprint
+Medium    Batch with similar   Schedule in improvement cycle
+Low       Fix opportunistically  Defer or accept as known issue
+```
+
+## How impact is assigned
+
+Impact levels are assigned based on a combination of factors:
+
+<Steps>
+  <Step title="Quantitative evidence">
+    Published usability studies, A/B test results, and session recording data (e.g., rage click rates, abandonment funnels). Where available, specific statistics are captured in the `stat_line` field.
+  </Step>
+  <Step title="WCAG conformance level">
+    Patterns that violate WCAG 2.2 Level A are rated at least Medium. Level AA violations are rated at least High. Patterns that exclude entire user groups (e.g., all keyboard-only users) are rated Critical.
+  </Step>
+  <Step title="Nielsen heuristic severity">
+    Violations of heuristics #1 (Visibility of system status), #4 (Consistency), and #9 (Error recovery) are weighted heavily in the impact rating.
+  </Step>
+  <Step title="Consequence of failure">
+    Patterns where failure leads to irreversible outcomes (data loss, account deletion, financial transactions) receive Critical or High ratings regardless of frequency.
+  </Step>
+</Steps>
+
+<Tip>
+  When triaging a new antipattern, start from consequence: ask "What is the worst realistic outcome for a user who encounters this?" then work backward to the frequency and breadth of exposure.
+</Tip>

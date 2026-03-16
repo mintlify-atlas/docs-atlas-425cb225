@@ -1,0 +1,119 @@
+---
+title: "Tools & Resources"
+description: "A curated toolkit of accessibility checkers, testing tools, and research references used throughout the Bad UI catalog."
+---
+
+The **ToolsAndResources** section surfaces a curated set of tools and references that complement the antipattern catalog. Each tool is linked from the homepage and is referenced throughout individual pattern detail pages.
+
+## Accessibility tools
+
+<CardGroup cols={2}>
+  <Card
+    title="WebAIM Contrast Checker"
+    icon="eye"
+    href="https://webaim.org/resources/contrastchecker/"
+  >
+    Paste a foreground and background hex value to get an instant contrast ratio and WCAG pass/fail result for normal text, large text, and UI components. Free and no sign-in required.
+  </Card>
+  <Card
+    title="Colour & Contrast"
+    icon="palette"
+    href="https://colourcontrast.cc"
+  >
+    A fast, visual contrast checker at colourcontrast.cc. Particularly useful for checking multiple color combinations side-by-side and for previewing how combinations look to users with different types of color vision deficiency.
+  </Card>
+  <Card
+    title="Who Can Use"
+    icon="users"
+    href="https://www.whocanuse.com"
+  >
+    Enter a color combination to see how many people in the population can read it, broken down by vision type. Puts contrast ratios in human terms: "this combination is unreadable for 300 million people with low vision."
+  </Card>
+  <Card
+    title="axe DevTools"
+    icon="bug"
+    href="https://www.deque.com/axe/devtools/"
+  >
+    A browser extension and CI-compatible library that audits a page for WCAG violations and returns actionable, code-level findings. Used by accessibility engineers at Google, Microsoft, and most large-scale web products.
+  </Card>
+</CardGroup>
+
+## Testing tools
+
+<CardGroup cols={2}>
+  <Card
+    title="WAVE Evaluation Tool"
+    icon="wave-square"
+    href="https://wave.webaim.org"
+  >
+    A visual accessibility checker that overlays icons directly on the page to show errors, alerts, and structural elements. Useful for quickly spotting missing labels, empty buttons, and contrast failures without reading a report.
+  </Card>
+  <Card
+    title="Lighthouse"
+    icon="lighthouse"
+    href="https://developer.chrome.com/docs/lighthouse/"
+  >
+    Google's open-source automated auditing tool, built into Chrome DevTools. Produces accessibility, performance, SEO, and best-practice scores. Run it in CI with `lighthouse-ci` to catch regressions before they reach production.
+  </Card>
+</CardGroup>
+
+## Standards
+
+<CardGroup cols={2}>
+  <Card
+    title="WCAG 2.1 Quick Reference"
+    icon="book"
+    href="https://www.w3.org/WAI/WCAG21/quickref/"
+  >
+    The W3C's filterable quick reference for all WCAG 2.1 success criteria. Filter by level (A, AA, AAA) and by category to find the specific criterion relevant to a pattern you are auditing.
+
+    Most antipatterns in Bad UI reference specific WCAG criteria stored in the `wcag_refs` field.
+  </Card>
+  <Card
+    title="Nielsen Norman Group"
+    icon="graduation-cap"
+    href="https://www.nngroup.com"
+  >
+    The canonical source for the 10 Nielsen usability heuristics referenced throughout the catalog. The NN/g article library also covers eye-tracking research, cognitive load studies, and form usability — the primary research backing many of the patterns here.
+
+    Nielsen references in the catalog are stored in the `nielsen_refs` field on each antipattern.
+  </Card>
+</CardGroup>
+
+## Research
+
+<CardGroup cols={1}>
+  <Card
+    title="Baymard Institute"
+    icon="chart-bar"
+    href="https://baymard.com"
+  >
+    The most comprehensive independent research body on e-commerce UX. Baymard's studies underpin many of the Forms, Checkout, and Dark Patterns antipatterns in the Bad UI catalog — particularly around checkout abandonment, form error handling, and subscription cancellation patterns.
+
+    Baymard research is frequently cited in the `business_impact` and `user_story` fields of patterns in the Forms and Dark Patterns categories.
+  </Card>
+</CardGroup>
+
+## Using the tools alongside the catalog
+
+<Tabs>
+  <Tab title="Auditing a page">
+    1. Run **Lighthouse** in DevTools (Accessibility tab) to get a baseline score
+    2. Use **WAVE** for a visual overlay of all errors and alerts
+    3. Use **axe DevTools** for code-level findings with direct WCAG references
+    4. Cross-reference each finding with the [antipattern library](/features/antipattern-library) to find the documented pattern and its `code_fix`
+  </Tab>
+  <Tab title="Checking contrast">
+    1. Extract foreground and background hex values from your CSS or design file
+    2. Run through **WebAIM Contrast Checker** for a ratio and WCAG pass/fail
+    3. Use **Who Can Use** to understand the human impact
+    4. Use **Colour & Contrast** for visual side-by-side comparison when evaluating alternatives
+    5. Reference the [Colour Contrast improvement guide](/guides/colour-contrast) for the full checklist
+  </Tab>
+  <Tab title="Researching a pattern">
+    1. Find the pattern in the [library](/features/antipattern-library) and read its `wcag_refs` and `nielsen_refs`
+    2. Look up the WCAG criterion in the **WCAG 2.1 Quick Reference** for the full normative text
+    3. Search the **Nielsen Norman Group** article library for user research backing the heuristic
+    4. Check **Baymard Institute** for quantitative data if the pattern is in Forms or Dark Patterns
+  </Tab>
+</Tabs>

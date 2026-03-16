@@ -1,0 +1,136 @@
+---
+title: "Improvement Guides"
+description: "Six actionable guides for fixing the most common UI antipatterns, each mapped to a WCAG success criterion or Nielsen heuristic with a quick rule and a three-item checklist."
+---
+
+The improvement guides give you a direct path from identifying a problem to shipping the fix. Each guide is anchored to a recognized standard (WCAG or Nielsen) and includes a quick rule and a concrete checklist.
+
+The guides appear in the **ImprovementGuides** section on the homepage and are designed to complement the [antipattern library](/features/antipattern-library) — use the guide to understand the standard, then use the library to find all the patterns that violate it.
+
+---
+
+## Colour Contrast
+
+**Standard:** WCAG 1.4.3 — Contrast (Minimum)
+
+**Quick rule:** Normal text must have at least a 4.5:1 contrast ratio against its background. Large text (18pt regular or 14pt bold) requires 3:1.
+
+<Check>Use a contrast checker before merging any UI change that touches color, background, or opacity.</Check>
+
+**Checklist:**
+
+1. Run every text/background combination through a tool like [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/) or [Colour & Contrast](https://colourcontrast.cc) before shipping
+2. Do not rely on visual inspection — 1.9:1 and 4.5:1 look similar on a calibrated monitor but are very different for users with low vision
+3. Check contrast in both light and dark mode; a ratio that passes in one mode often fails in the other
+
+<Warning>
+  Placeholder text and disabled states are not exempt. If a user needs to read it, it must meet contrast requirements.
+</Warning>
+
+---
+
+## Keyboard Navigation
+
+**Standard:** WCAG 2.1.1 — Keyboard
+
+**Quick rule:** Every interactive element must be operable with a keyboard alone. No action should require a pointing device.
+
+<Check>Tab through every flow in your product without touching the mouse at least once per release.</Check>
+
+**Checklist:**
+
+1. Verify that all interactive elements — buttons, links, form fields, dropdowns, modals, and custom widgets — receive focus in a logical order
+2. Ensure focus is never trapped inside a component unless the component is a modal that manages its own focus cycle with an accessible close mechanism
+3. Make sure custom components built with `<div>` or `<span>` have the correct `role`, `tabIndex`, and keyboard event handlers (`onKeyDown` for Enter/Space)
+
+<Note>
+  The **Accessibility** category in the library contains patterns specifically tagged with WCAG 2.1.1 violations.
+</Note>
+
+---
+
+## Error Handling
+
+**Standard:** Nielsen Heuristic #9 — Help users recognize, diagnose, and recover from errors
+
+**Quick rule:** Error messages must identify the problem in plain language and tell the user what to do next.
+
+<Check>Every error state in your product should answer three questions: what happened, why it happened, and what the user can do about it.</Check>
+
+**Checklist:**
+
+1. Replace generic messages like "Something went wrong" with specific descriptions: "Your session expired. Sign in again to continue."
+2. Show errors inline next to the field or action that caused them — do not display a toast for a form validation error
+3. Persist errors until the user takes corrective action; never auto-dismiss an error message (see: Ephemeral Toast Errors)
+
+---
+
+## Touch Target Size
+
+**Standard:** WCAG 2.5.5 — Target Size
+
+**Quick rule:** Interactive touch targets must be at least 44×44 CSS pixels.
+
+<Check>Audit every icon button, checkbox, and close button on mobile. These are the most common violation sites.</Check>
+
+**Checklist:**
+
+1. Use `min-width: 44px; min-height: 44px` on all interactive elements on touch devices, even if the visible icon is smaller — use padding to extend the touch area
+2. Test on a real device (or device emulator) at 1x zoom, not a desktop browser where click targets feel larger
+3. Ensure adequate spacing between adjacent targets so that a misclick on one does not activate a neighbor
+
+<Tip>
+  In Tailwind CSS, `min-h-11 min-w-11` (44px) is the right starting point. For icon-only buttons, add `p-3` to extend the tap area without changing the visible size.
+</Tip>
+
+---
+
+## Form Labels
+
+**Standard:** WCAG 1.3.1 — Info and Relationships
+
+**Quick rule:** Every form input must have a visible, persistent label that is programmatically associated with the field.
+
+<Check>Confirm that every `<input>` has either a `<label for="...">` or an `aria-label` / `aria-labelledby` attribute.</Check>
+
+**Checklist:**
+
+1. Never use `placeholder` as the sole label — placeholder text disappears on focus and has insufficient contrast in most browsers
+2. Associate labels with inputs using `htmlFor` (React) or `for` (HTML) pointing to the input's `id`
+3. For complex inputs (e.g. a date range with two fields), use `aria-describedby` to link the fields to a shared instruction
+
+```tsx
+// Correct — visible label, programmatic association
+<label htmlFor="email">Email address</label>
+<input id="email" type="email" placeholder="you@example.com" />
+
+// Incorrect — placeholder-only, no label
+<input type="email" placeholder="Email address" />
+```
+
+---
+
+## Loading States
+
+**Standard:** Nielsen Heuristic #1 — Visibility of system status
+
+**Quick rule:** The system must always inform users of its current state within a reasonable time.
+
+<Check>Every async operation longer than 300ms must have a loading indicator. Every operation longer than 10s must have a progress indicator or estimated time.</Check>
+
+**Checklist:**
+
+1. Show a spinner, skeleton, or progress bar for every async operation — never leave the UI in an unchanged state while work is happening
+2. Disable the triggering button during the async operation to prevent double-submission
+3. Handle the error state explicitly — do not silently return the UI to its pre-loading state when a request fails
+
+```tsx
+// Pattern: button with loading state
+<button disabled={isLoading} onClick={handleSubmit}>
+  {isLoading ? <Spinner /> : "Save changes"}
+</button>
+```
+
+<Note>
+  The **Loading & Timeouts** and **Feedback & States** categories in the library contain patterns that violate Nielsen #1.
+</Note>

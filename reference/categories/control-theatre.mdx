@@ -1,0 +1,186 @@
+---
+title: "Control Theatre"
+description: "Control theatre antipatterns: blocked paste in password fields, right-click disabled sitewide, autocomplete off, and other restrictions that create security theatre while harming usability."
+---
+
+Control theatre is the practice of implementing restrictions that feel like security measures but provide no actual security benefit while actively harming users. The restrictions are visible and frustrating; the security benefit is absent.
+
+<Info>
+  The term "security theatre" (popularized by Bruce Schneier) describes security measures that provide the feeling of security without improving it. Control theatre applies the same concept to UX control: restrictions that feel like they serve a purpose but serve only to frustrate.
+</Info>
+
+## Antipatterns in this category
+
+<CardGroup cols={2}>
+  <Card title="Blocked Paste in Password Fields" icon="triangle-alert" color="#D97706" href="#blocked-paste-in-password-fields">
+    **High impact.** Prevents password manager use. Forces users to type weak, memorable passwords. Actively reduces security.
+  </Card>
+  <Card title="Right-Click Disabled Sitewide" icon="circle-alert" color="#2563EB" href="#right-click-disabled-sitewide">
+    **Medium impact.** Breaks browser context menus. Prevents spell-check, "Open in new tab", accessibility tools.
+  </Card>
+  <Card title="Autocomplete Off on Forms" icon="circle-alert" color="#2563EB" href="#autocomplete-off">
+    **Medium impact.** Prevents password managers and form autofill. Forces re-entry of all data. WCAG 1.3.5 violation.
+  </Card>
+  <Card title="Forced Password Rotation" icon="circle-alert" color="#2563EB" href="#forced-password-rotation">
+    **Medium impact.** Mandatory 90-day password changes cause users to pick predictable incremental variations.
+  </Card>
+</CardGroup>
+
+---
+
+## Blocked Paste in Password Fields
+
+<Warning>
+  **High impact** — Blocking paste in password fields is directly counterproductive to security.
+</Warning>
+
+**Why it exists:** A misguided belief that paste-blocking prevents users from storing passwords insecurely or prevents attackers from pasting stolen passwords. Both assumptions are incorrect.
+
+### Why it actively harms security
+
+1. **Password managers rely on paste.** When paste is blocked, password manager users must type their generated password character by character. Most switch to typing a shorter, memorable password instead.
+2. **Short memorable passwords are weaker** than 24-character generated passwords.
+3. **Attackers do not use paste.** Scripts and credential-stuffing tools do not use clipboard paste — they use programmatic form-filling that is unaffected by paste restrictions.
+4. **The NCSC (UK) and NIST (US) explicitly advise against blocking paste** in authentication fields.
+
+```tsx
+// Antipattern: blocked paste
+<input
+  type="password"
+  onPaste={e => e.preventDefault()} // blocks password managers
+  onCopy={e => e.preventDefault()}
+  onCut={e => e.preventDefault()}
+/>
+
+// Correct: no paste restrictions
+<input
+  type="password"
+  id="password"
+  name="password"
+  autoComplete="current-password"
+  aria-describedby="password-hint"
+/>
+```
+
+<Note>
+  The UK National Cyber Security Centre's guidance on password management explicitly states: "Do not prevent users from pasting passwords." (NCSC, 2021). NIST SP 800-63B similarly advises against paste restrictions.
+</Note>
+
+---
+
+## Right-Click Disabled Sitewide
+
+<Info>
+  **Medium impact** — `contextmenu` suppression breaks browser-native functionality that users depend on.
+</Info>
+
+**Why it exists:** Site owners want to prevent image downloading or "view source" access. Neither works — DevTools and direct URL access bypass both. The only users affected are legitimate ones.
+
+### What right-click blocking breaks
+
+- "Open link in new tab" — the most common right-click action
+- Spell-check on text inputs
+- "Inspect element" for developers
+- Accessibility tool integrations that use the context menu
+- "Save image as" — easily bypassed by viewing page source
+- "Translate page" on Chrome
+
+```tsx
+// Antipattern: global context menu suppression
+useEffect(() => {
+  document.addEventListener("contextmenu", e => e.preventDefault());
+}, []);
+
+// The images you were trying to protect:
+// 1. Still accessible via DevTools > Network
+// 2. Still accessible via direct URL
+// 3. Still accessible via page source
+// Users affected: all legitimate users
+// Attackers deterred: zero
+```
+
+```tsx
+// If you need context menus on specific elements (e.g., canvas drawing apps),
+// suppress only those elements, not the entire document:
+<canvas
+  onContextMenu={e => {
+    e.preventDefault();
+    showCustomMenu(e); // replace with custom canvas-appropriate menu
+  }}
+/>
+```
+
+---
+
+## Autocomplete Off
+
+<Info>
+  **Medium impact** — `autocomplete="off"` prevents password managers, browser autofill, and WCAG 1.3.5 compliance.
+</Info>
+
+**Why it exists:** Developers add `autocomplete="off"` to prevent browsers from suggesting old values on sensitive forms. The effect is to block all autofill including password managers.
+
+```html
+<!-- Antipattern: blanket autocomplete off -->
+<form autocomplete="off">
+  <input type="text" name="username" autocomplete="off" />
+  <input type="password" name="password" autocomplete="off" />
+</form>
+
+<!-- Correct: use specific autocomplete tokens -->
+<form>
+  <input type="text" name="username" autocomplete="username" />
+  <input type="password" name="password" autocomplete="current-password" />
+</form>
+```
+
+WCAG 1.3.5 (Identify Input Purpose, Level AA) requires that input fields collecting personal information use the appropriate `autocomplete` attribute so assistive technologies and autofill tools can identify the field purpose.
+
+### Autocomplete tokens reference
+
+| Field | Token |
+|---|---|
+| Username | `username` |
+| Current password | `current-password` |
+| New password | `new-password` |
+| Email | `email` |
+| Given name | `given-name` |
+| Family name | `family-name` |
+| Phone | `tel` |
+| Street address | `street-address` |
+| Postal code | `postal-code` |
+| Credit card number | `cc-number` |
+
+---
+
+## Forced Password Rotation
+
+<Info>
+  **Medium impact** — Mandatory 90-day password changes cause predictable patterns (Password1 → Password2 → Password3) that are weaker than a single strong static password.
+</Info>
+
+**Why it exists:** Compliance frameworks from the 2000s recommended regular rotation. NIST SP 800-63B (2017, updated 2024) reversed this guidance based on behavioral research.
+
+### What NIST now recommends
+
+- Do not require periodic password changes
+- Do require password change only when compromise is suspected
+- Do check passwords against known-breached password lists (e.g., HaveIBeenPwned API)
+- Do encourage long passphrases over complex short passwords
+
+```tsx
+// Correct: check against known-breached passwords instead of forced rotation
+async function validatePasswordNotBreached(password: string): Promise<boolean> {
+  // k-anonymity model: only send first 5 chars of SHA-1 hash
+  const hash = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
+  const hashHex = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const prefix = hashHex.slice(0, 5);
+  const suffix = hashHex.slice(5);
+
+  const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
+  const text = await response.text();
+  const breached = text.split("\n").some(line => line.startsWith(suffix));
+
+  return !breached;
+}
+```

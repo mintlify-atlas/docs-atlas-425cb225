@@ -1,0 +1,333 @@
+---
+title: "Error Handling"
+description: "Show errors inline, next to the affected field. Be specific. Never blame the user. Always offer a clear path to recovery. Based on Nielsen's Heuristic #9."
+---
+
+<Note>
+  **Nielsen's Heuristic #9 — Help users recognise, diagnose, and recover from errors.** Error messages should be expressed in plain language, precisely indicate the problem, and constructively suggest a solution.
+</Note>
+
+## The quick rule
+
+Show errors inline, next to the field. Be specific — tell the user exactly what went wrong and how to fix it. Never blame the user. Offer a way out.
+
+## Why bad error handling is costly
+
+Poor error handling has direct, measurable consequences:
+
+- **Ephemeral toasts**: Errors shown as auto-dismissing toast notifications are visible for as little as 1.2 seconds — not enough time for screen reader users to hear them, not enough for anyone to read and act on them. This is catalogued as the [ephemeral-toasts](/reference/categories/feedback) antipattern (Feedback, Medium impact).
+- **Swapped action buttons**: Destructive actions in the "primary" position cause 23% accidental deletion rates. See the [swapped-buttons](/reference/categories/feedback) antipattern (Feedback, Critical impact).
+- **Vague messages**: "Something went wrong" tells the user nothing. They cannot determine whether to retry, reload, or contact support.
+
+## Rule 1 — Validate on blur and on submit
+
+Validating only on submit means users fill out an entire long form before learning that the first field was wrong. Validating only on every keystroke is noisy and interrupts typing.
+
+The right balance: validate each field when it loses focus (`blur`), and re-validate everything on submit.
+
+<Tabs>
+  <Tab title="Bad — submit-only validation">
+    ```tsx
+    function BadForm() {
+      const [email, setEmail] = React.useState('');
+      const [error, setError] = React.useState('');
+
+      function handleSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        // Only validates on submit — user fills entire form before seeing any error
+        if (!email.includes('@')) {
+          setError('Invalid email');
+        }
+      }
+
+      return (
+        <form onSubmit={handleSubmit}>
+          <input
+            type="text"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {/* Error appears far from the field, only after submit */}
+          {error && <p className="text-red-500">{error}</p>}
+          <button type="submit">Submit</button>
+        </form>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — blur + submit validation">
+    ```tsx
+    import { useState } from 'react';
+
+    function validateEmail(value: string): string | null {
+      if (!value) return 'Email address is required.';
+      if (!value.includes('@')) return 'Enter a valid email address (e.g. name@example.com).';
+      return null;
+    }
+
+    function EmailField() {
+      const [email, setEmail] = useState('');
+      const [error, setError] = useState<string | null>(null);
+      const [touched, setTouched] = useState(false);
+      const errorId = 'email-error';
+
+      function handleBlur() {
+        setTouched(true);
+        setError(validateEmail(email));
+      }
+
+      return (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="email" className="text-sm font-medium">
+            Email address
+          </label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              // Clear the error while the user is correcting it
+              if (touched) setError(validateEmail(e.target.value));
+            }}
+            onBlur={handleBlur}
+            aria-describedby={error ? errorId : undefined}
+            aria-invalid={error ? 'true' : undefined}
+            className={`border rounded px-3 py-2 ${
+              error ? 'border-red-600 focus-visible:ring-red-600' : 'border-gray-300'
+            } focus:outline-none focus-visible:ring-2`}
+          />
+          {error && (
+            <p id={errorId} role="alert" className="flex items-center gap-1 text-sm text-red-700">
+              <span aria-hidden="true">⚠</span>
+              {error}
+            </p>
+          )}
+        </div>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Rule 2 — Use aria-describedby to link field and error message
+
+Visual proximity is not enough. Screen readers need a programmatic association between the input and its error message. Without `aria-describedby`, a screen reader user who navigates directly to the input field will not hear the error.
+
+```tsx
+// The pattern:
+// 1. Give the error message a unique id
+// 2. Set aria-describedby on the input to that id
+// 3. Set aria-invalid="true" on the input when it has an error
+// 4. Wrap the error in role="alert" (or use aria-live="assertive") for immediate announcement
+
+function FormField({
+  id,
+  label,
+  error,
+  required,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  required?: boolean;
+  children: (props: React.InputHTMLAttributes<HTMLInputElement>) => React.ReactNode;
+}) {
+  const errorId = `${id}-error`;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+        {required && (
+          <span className="text-red-700 ml-0.5" aria-hidden="true">
+            *
+          </span>
+        )}
+        {required && <span className="sr-only">(required)</span>}
+      </label>
+
+      {children({
+        id,
+        'aria-describedby': error ? errorId : undefined,
+        'aria-invalid': error ? 'true' : undefined,
+        'aria-required': required ? 'true' : undefined,
+      })}
+
+      {error && (
+        <p id={errorId} role="alert" className="text-sm text-red-700 flex items-center gap-1">
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 5zm0 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+          </svg>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+```
+
+<Warning>
+  Do not use `role="alert"` on the input field itself — put it on the error message element. `role="alert"` triggers an announcement every time the element changes, so it must only wrap the message text.
+</Warning>
+
+## Rule 3 — State what is wrong AND how to fix it
+
+Vague error messages shift the cognitive burden onto the user. A good error message answers three questions: what went wrong, why, and what the user should do next.
+
+<Tabs>
+  <Tab title="Vague — what not to write">
+    ```
+    ✗  "Invalid input"
+    ✗  "Something went wrong"
+    ✗  "Error"
+    ✗  "Please try again"
+    ✗  "You entered the wrong password"
+    ✗  "Bad email address"
+    ```
+  </Tab>
+  <Tab title="Specific — what to write">
+    ```
+    ✓  "Email address must include @ and a domain (e.g. name@example.com)."
+    ✓  "Password must be at least 8 characters and include one number."
+    ✓  "That username is already taken. Try adding a number or using a different name."
+    ✓  "Card number must be 16 digits with no spaces."
+    ✓  "We couldn't connect to the server. Check your internet connection and try again."
+    ✓  "File size exceeds the 10 MB limit. Compress the file or choose a smaller one."
+    ```
+  </Tab>
+</Tabs>
+
+**Error message guidelines:**
+
+- **Don't blame the user.** Avoid "you entered", "you must", "you forgot". Use passive or system-focused framing: "The email address format is incorrect."
+- **Be specific about the constraint.** If a password requires 8 characters, say so — not "password is too short".
+- **Suggest the fix.** "Enter a 16-digit card number" is better than "Invalid card number".
+- **Avoid jargon.** Avoid error codes, stack traces, or internal identifiers in user-facing messages. Log these server-side.
+- **Preserve context.** Never reset the form on submission failure. See Rule 3 from the [loading states guide](/guides/loading-states).
+
+## Destructive actions: the swapped-buttons antipattern
+
+The [swapped-buttons](/reference/categories/feedback) antipattern places the destructive action ("Delete", "Discard") in the primary button position. This causes a 23% accidental deletion rate — users instinctively click the most prominent button.
+
+<Tabs>
+  <Tab title="Bad — destructive action is primary">
+    ```tsx
+    // "Delete" is styled as the primary action — danger!
+    function DeleteConfirmDialog({ onDelete, onCancel }: {
+      onDelete: () => void;
+      onCancel: () => void;
+    }) {
+      return (
+        <div role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+          <h2 id="dialog-title">Delete this item?</h2>
+          <p>This action cannot be undone.</p>
+          <div className="flex gap-2">
+            {/* Danger: destructive action in primary position */}
+            <button onClick={onDelete} className="px-4 py-2 bg-blue-600 text-white rounded">
+              Delete
+            </button>
+            <button onClick={onCancel} className="px-4 py-2 border rounded">
+              Cancel
+            </button>
+          </div>
+        </div>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — safe action is primary">
+    ```tsx
+    // "Cancel" is the safe primary action — "Delete" is clearly destructive
+    function DeleteConfirmDialog({ onDelete, onCancel }: {
+      onDelete: () => void;
+      onCancel: () => void;
+    }) {
+      return (
+        <dialog aria-labelledby="dialog-title">
+          <h2 id="dialog-title">Delete this item?</h2>
+          <p>This action cannot be undone. All associated data will be permanently removed.</p>
+          <div className="flex gap-2 justify-end">
+            {/* Safe action is visually primary */}
+            <button
+              type="button"
+              onClick={onCancel}
+              className="px-4 py-2 bg-gray-900 text-white rounded focus-visible:ring-2"
+              autoFocus
+            >
+              Keep item
+            </button>
+            {/* Destructive action is clearly styled as dangerous */}
+            <button
+              type="button"
+              onClick={onDelete}
+              className="px-4 py-2 bg-red-700 text-white rounded focus-visible:ring-2 focus-visible:ring-red-900"
+            >
+              Delete permanently
+            </button>
+          </div>
+        </dialog>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Avoid ephemeral toast errors
+
+The [ephemeral-toasts](/reference/categories/feedback) antipattern shows errors in auto-dismissing notifications. They disappear in 1.2 seconds — before most users have read them, and before screen readers have announced them.
+
+**Use toasts only for non-critical, reversible confirmations** ("Item saved", "Link copied"). For errors:
+
+- Show the error inline, near the cause
+- If a page-level error must be shown, use a persistent alert banner that requires explicit dismissal
+- Always pair with `aria-live="assertive"` or `role="alert"` for screen reader announcement
+
+```tsx
+// Persistent error banner — not a toast
+function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg"
+    >
+      <svg aria-hidden="true" className="text-red-700 mt-0.5 shrink-0" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+        <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 5zm0 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+      </svg>
+      <p className="text-red-900 text-sm flex-1">{message}</p>
+      <button
+        type="button"
+        aria-label="Dismiss error"
+        onClick={onDismiss}
+        className="text-red-700 hover:text-red-900 focus-visible:ring-2"
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+```
+
+## Checklist
+
+<Check>Validation runs on `blur` (not only on submit, not on every keystroke).</Check>
+<Check>All error messages are shown inline, adjacent to the field that caused them.</Check>
+<Check>Each error message element has a unique `id` and is linked to its input via `aria-describedby`.</Check>
+<Check>`aria-invalid="true"` is set on inputs with active errors.</Check>
+<Check>Error text states what is wrong and how to fix it — not just "Invalid".</Check>
+<Check>No error messages blame the user or use jargon.</Check>
+<Check>Form state is preserved on submission failure — the form is never reset on error.</Check>
+<Check>Destructive actions are styled as secondary, not primary buttons.</Check>
+<Check>Errors are never shown only as auto-dismissing toasts.</Check>
+
+## Related antipatterns
+
+<CardGroup cols={2}>
+  <Card title="Ephemeral toasts" icon="bell" href="/reference/categories/feedback">
+    Error visible for 1.2 s with no retry mechanism. Feedback, Medium impact.
+  </Card>
+  <Card title="Swapped buttons" icon="arrows-left-right" href="/reference/categories/feedback">
+    Destructive action in primary position. 23% accidental deletion rate. Feedback, Critical impact.
+  </Card>
+</CardGroup>

@@ -1,0 +1,462 @@
+---
+title: "Loading States"
+description: "Show system status at all times. Users should never wonder if something is happening. Based on Nielsen's Heuristic #1 — Visibility of system status."
+---
+
+<Note>
+  **Nielsen's Heuristic #1 — Visibility of system status.** The system should always keep users informed about what is going on, through appropriate feedback within reasonable time.
+</Note>
+
+## The quick rule
+
+Show system status at all times. Users should never wonder if something is happening. Add a spinner or skeleton within **100 ms** of an action. Announce async updates via `aria-live`. Persist form state on error — never reset the form.
+
+## Why loading state feedback is critical
+
+Human perception sets hard thresholds for interface responsiveness:
+
+- **100 ms** — The threshold for "instant" response. Below this, users perceive the system as reacting immediately to their input.
+- **1 second** — The threshold for uninterrupted flow. Above this, users notice the delay. A loading indicator prevents them from assuming the action failed.
+- **10 seconds** — The threshold for keeping attention. Above this, users will switch tasks. Progress indication (percentage, steps completed) is necessary.
+
+Without feedback in this window, users click again (duplicate submissions), navigate away (lost work), or conclude the system is broken (eroded trust).
+
+The Bad UI catalogue documents this failure pattern in the loading category: silent timeouts with no visual feedback, and 5-second splash screens that block access to content without conveying progress.
+
+## Rule 1 — Show a spinner or skeleton within 100 ms
+
+Any action that triggers a network request or computation that might take more than 100 ms needs immediate visual feedback. Do not wait for the response to come back before showing any indicator.
+
+<Tabs>
+  <Tab title="Bad — no loading state">
+    ```tsx
+    /* No feedback — user clicks, nothing visible happens */
+    function BadForm() {
+      async function handleSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        await submitData(); // Could take 2-3 seconds with no indicator
+        router.push('/success');
+      }
+
+      return (
+        <form onSubmit={handleSubmit}>
+          <button type="submit">Save changes</button>
+        </form>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — immediate feedback">
+    ```tsx
+    import { useState } from 'react';
+    import { Loader2 } from 'lucide-react';
+
+    function GoodForm() {
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState<string | null>(null);
+
+      async function handleSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        setLoading(true);
+        setError(null);
+        try {
+          await submitData();
+          router.push('/success');
+        } catch (err) {
+          setError('Failed to save. Please try again.');
+        } finally {
+          // Always clear loading — even on error
+          setLoading(false);
+        }
+      }
+
+      return (
+        <form onSubmit={handleSubmit}>
+          {error && (
+            <p role="alert" className="text-red-700 text-sm mb-4">{error}</p>
+          )}
+          <button
+            type="submit"
+            disabled={loading}
+            aria-disabled={loading}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded
+                       disabled:opacity-60 disabled:cursor-not-allowed focus-visible:ring-2"
+          >
+            {loading ? (
+              <>
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                Saving…
+              </>
+            ) : (
+              'Save changes'
+            )}
+          </button>
+        </form>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Skeleton screen">
+    ```tsx
+    /* Skeleton screens for content areas — better than spinners for layout-heavy pages */
+    function SkeletonCard() {
+      return (
+        <div className="p-4 border rounded-lg animate-pulse" aria-hidden="true">
+          <div className="h-4 bg-gray-200 rounded w-3/4 mb-3" />
+          <div className="h-3 bg-gray-200 rounded w-full mb-2" />
+          <div className="h-3 bg-gray-200 rounded w-5/6 mb-2" />
+          <div className="h-3 bg-gray-200 rounded w-4/6" />
+        </div>
+      );
+    }
+
+    /* The real card — same dimensions as skeleton to prevent layout shift */
+    function ContentCard({ title, description }: { title: string; description: string }) {
+      return (
+        <div className="p-4 border rounded-lg">
+          <h3 className="font-medium mb-3">{title}</h3>
+          <p className="text-sm text-gray-600">{description}</p>
+        </div>
+      );
+    }
+
+    function CardWithLoading({ id }: { id: string }) {
+      const { data, loading } = useCardData(id);
+
+      if (loading) return <SkeletonCard />;
+      return <ContentCard title={data.title} description={data.description} />;
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+  Prefer skeleton screens over spinners when the loaded content has a predictable layout. Skeletons reduce perceived load time by giving users a sense of structure before content arrives, and they prevent cumulative layout shift (CLS).
+</Tip>
+
+## Rule 2 — Use aria-live to announce async updates
+
+Visual loading indicators are not perceived by screen reader users. `aria-live` regions cause screen readers to announce content changes without the user having to navigate to them.
+
+```tsx
+/**
+ * LiveRegion — a persistent DOM element that announces status changes.
+ * Place it once near the top of the page or within the relevant form.
+ */
+function LiveRegion({ message, politeness = 'polite' }: {
+  message: string;
+  politeness?: 'polite' | 'assertive';
+}) {
+  return (
+    <div
+      aria-live={politeness}
+      aria-atomic="true"
+      className="sr-only"
+    >
+      {message}
+    </div>
+  );
+}
+
+/* Usage in a form */
+function SearchForm() {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Result[]>([]);
+  const [status, setStatus] = useState(''); // announced by screen reader
+
+  async function handleSearch() {
+    setStatus('Searching…');
+    const data = await search(query);
+    setResults(data);
+    setStatus(
+      data.length === 0
+        ? 'No results found.'
+        : `${data.length} result${data.length === 1 ? '' : 's'} found.`
+    );
+  }
+
+  return (
+    <div>
+      {/* Screen reader announcements */}
+      <LiveRegion message={status} />
+
+      <div className="flex gap-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search"
+          className="border rounded px-3 py-2 flex-1"
+        />
+        <button type="button" onClick={handleSearch} className="px-4 py-2 bg-blue-600 text-white rounded">
+          Search
+        </button>
+      </div>
+
+      <ul aria-label="Search results">
+        {results.map((r) => (
+          <li key={r.id}>{r.title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+```
+
+**`aria-live` politeness levels:**
+
+| Value | Behaviour | Use for |
+|-------|-----------|--------|
+| `polite` | Announces after current speech finishes | Most status updates, search results, success messages |
+| `assertive` | Interrupts current speech immediately | Errors requiring immediate attention |
+| `off` | Never announces | Non-essential updates |
+
+<Warning>
+  `aria-live="assertive"` interrupts the user's current screen reader speech. Reserve it for critical errors. Overuse of `assertive` makes the interface extremely disruptive for screen reader users.
+</Warning>
+
+## Rule 3 — Persist form state on error
+
+When a form submission fails, the form must retain all the values the user entered. Resetting the form on error is one of the most frustrating UX failures — the user must re-enter everything they already typed.
+
+<Tabs>
+  <Tab title="Bad — form resets on error">
+    ```tsx
+    function BadSubmitForm() {
+      // Uncontrolled form — state lives in DOM
+      async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        try {
+          await submit(formData);
+        } catch {
+          // The form is reset — user loses all their work
+          e.currentTarget.reset();
+          alert('Submission failed. Please try again.');
+        }
+      }
+
+      return (
+        <form onSubmit={handleSubmit}>
+          <input name="name" type="text" />
+          <input name="email" type="email" />
+          <textarea name="message" />
+          <button type="submit">Send</button>
+        </form>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — state persists on error">
+    ```tsx
+    import { useState } from 'react';
+
+    interface FormValues {
+      name: string;
+      email: string;
+      message: string;
+    }
+
+    function GoodSubmitForm() {
+      const [values, setValues] = useState<FormValues>({ name: '', email: '', message: '' });
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState<string | null>(null);
+      const [success, setSuccess] = useState(false);
+
+      function updateField(field: keyof FormValues) {
+        return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+          setValues((v) => ({ ...v, [field]: e.target.value }));
+      }
+
+      async function handleSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        setLoading(true);
+        setError(null);
+        try {
+          await submit(values);
+          setSuccess(true);
+          // Only clear form on success
+          setValues({ name: '', email: '', message: '' });
+        } catch {
+          // State is preserved — user sees their input and the error together
+          setError('We couldn't send your message. Check your connection and try again.');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      if (success) {
+        return <p role="status">Message sent. We'll be in touch soon.</p>;
+      }
+
+      return (
+        <form onSubmit={handleSubmit} noValidate>
+          {/* Persistent error banner — not a toast */}
+          {error && (
+            <div role="alert" className="p-3 mb-4 text-sm bg-red-50 border border-red-200 rounded text-red-900">
+              {error}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="name" className="text-sm font-medium">Name</label>
+              <input
+                id="name"
+                type="text"
+                value={values.name}
+                onChange={updateField('name')}
+                className="border rounded px-3 py-2"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="email" className="text-sm font-medium">Email</label>
+              <input
+                id="email"
+                type="email"
+                value={values.email}
+                onChange={updateField('email')}
+                className="border rounded px-3 py-2"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="message" className="text-sm font-medium">Message</label>
+              <textarea
+                id="message"
+                value={values.message}
+                onChange={updateField('message')}
+                rows={4}
+                className="border rounded px-3 py-2"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-60"
+            >
+              {loading ? 'Sending…' : 'Send message'}
+            </button>
+          </div>
+        </form>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Loading antipatterns to avoid
+
+<AccordionGroup>
+  <Accordion title="Silent form submission — no feedback after clicking submit">
+    The button appears to do nothing. Users click again (duplicate submissions), or navigate away assuming failure. Always set a loading state synchronously in the click handler, before any `await`.
+
+    ```tsx
+    // Set loading BEFORE the await — not inside a then() callback
+    async function handleSubmit(e: React.FormEvent) {
+      e.preventDefault();
+      setLoading(true); // This must be here, not after the await
+      try {
+        await submit();
+      } finally {
+        setLoading(false);
+      }
+    }
+    ```
+  </Accordion>
+  <Accordion title="Silent timeout — request fails with no feedback">
+    Network requests can fail silently. Always wrap async operations in `try/catch` and handle the error state explicitly. A 30-second wait with no feedback, followed by a form reset, is one of the most damaging UX failures documented in the loading antipattern category.
+
+    ```tsx
+    // Set an explicit timeout with AbortController
+    async function fetchWithTimeout(url: string, ms = 10_000) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        return res;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw new Error('Request timed out. Please check your connection and try again.');
+        }
+        throw err;
+      }
+    }
+    ```
+  </Accordion>
+  <Accordion title="5-second splash screen">
+    Splash screens that play an animation before allowing interaction have no place in web UIs. Users who reload the page encounter them every time. If branding on load is required, show it only on the first visit, keep it under 2 seconds, and provide a skip mechanism.
+  </Accordion>
+  <Accordion title="Disabled submit button with no explanation">
+    A submit button disabled because validation hasn't passed yet gives no indication of why. Either show inline validation errors immediately on submit attempt, or keep the button enabled and validate on submit.
+  </Accordion>
+</AccordionGroup>
+
+## Optimistic UI
+
+For low-risk, reversible actions (liking a post, toggling a setting, reordering a list), consider optimistic updates: apply the change immediately in the UI, then sync with the server in the background. If the server request fails, roll back and inform the user.
+
+```tsx
+function LikeButton({ postId, initialLiked }: { postId: string; initialLiked: boolean }) {
+  const [liked, setLiked] = useState(initialLiked);
+  const [syncing, setSyncing] = useState(false);
+
+  async function handleToggle() {
+    const newLiked = !liked;
+    setLiked(newLiked); // Optimistic update — instant feedback
+    setSyncing(true);
+    try {
+      await toggleLike(postId, newLiked);
+    } catch {
+      setLiked(!newLiked); // Roll back on failure
+      // Show non-intrusive error — the value reverted, no destructive consequence
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleToggle}
+      aria-pressed={liked}
+      aria-label={liked ? 'Unlike post' : 'Like post'}
+      className="flex items-center gap-1 text-sm focus-visible:ring-2"
+    >
+      <Heart
+        size={16}
+        fill={liked ? 'currentColor' : 'none'}
+        aria-hidden="true"
+        className={liked ? 'text-red-600' : 'text-gray-500'}
+      />
+      {syncing ? '…' : liked ? 'Liked' : 'Like'}
+    </button>
+  );
+}
+```
+
+## Checklist
+
+<Check>Every form submit and async action shows a loading indicator within 100 ms.</Check>
+<Check>The submit button is disabled (with `disabled` + `aria-disabled`) while a request is in progress to prevent duplicate submissions.</Check>
+<Check>Loading state is set synchronously before any `await` call.</Check>
+<Check>A `try/catch/finally` block always clears the loading state, even on error.</Check>
+<Check>An `aria-live` region announces the result of async actions to screen readers.</Check>
+<Check>Form values are preserved on submission failure — the form is never reset on error.</Check>
+<Check>Error messages are shown in a persistent element, not an auto-dismissing toast.</Check>
+<Check>Requests have explicit timeout handling with user-readable error messages.</Check>
+<Check>Skeleton screens are used for content areas with predictable layout to reduce perceived load time.</Check>
+
+## Related antipatterns
+
+<CardGroup cols={2}>
+  <Card title="Silent timeouts" icon="clock" href="/reference/categories/loading">
+    Network request fails with no visual feedback. Loading category antipatterns.
+  </Card>
+  <Card title="Ephemeral toasts" icon="bell" href="/reference/categories/feedback">
+    Error messages that auto-dismiss before users can read or act on them.
+  </Card>
+</CardGroup>

@@ -1,0 +1,255 @@
+---
+title: "Touch Target Size"
+description: "Interactive elements on touch devices must be at least 44×44 CSS px. 48×48 is safer. Use padding to extend clickable area beyond the visible element."
+---
+
+<Note>
+  **WCAG 2.5.5 — Target Size.** The size of the target for pointer inputs must be at least 44 by 44 CSS pixels, except where the target is inline in a text flow, essential to the information conveyed, or the equivalent functionality is available through a larger target on the same page.
+</Note>
+
+## The quick rule
+
+Minimum **44 × 44 CSS px** for any interactive element on touch devices. **48 × 48 px** is safer and aligns with Android Material Design guidelines. Provide at least **8 px of space** between adjacent targets.
+
+## Why 44 px?
+
+The 44 px minimum comes from multiple converging sources:
+
+- **Apple Human Interface Guidelines** — Apple has recommended 44 × 44 pt minimum tap targets since the original iPhone HIG in 2007. The rationale: the average adult fingertip contact area is approximately 10–14 mm, and 44 pt at 1× is roughly 11 mm on original non-Retina screens.
+- **Android Material Design** — Specifies a minimum touch target size of 48 × 48 dp (density-independent pixels), with 8 dp spacing between targets.
+- **WCAG 2.5.5** — Standardises the minimum at 44 × 44 CSS px for Level AA compliance.
+
+The Bad UI catalogue documents small tap targets as a high-impact mobile antipattern: 8 px tap targets are common in production, needing the 44 × 44 px minimum to be usable without frustration.
+
+<Warning>
+  CSS px are not the same as physical pixels on high-DPI screens. A 44 CSS px target on a 3× Retina display is 132 physical pixels — but the 44 CSS px is still the correct unit for WCAG compliance, because it approximates the same physical size across devices.
+</Warning>
+
+## Rule 1 — Use padding to extend the clickable area
+
+The visual appearance of a button (its background, border) does not have to match the touch target size. Use `padding` to extend the interactive area beyond the visible element. This is especially important for icon buttons, which are often visually small.
+
+<Tabs>
+  <Tab title="Bad — small icon button">
+    ```tsx
+    /* Icon is 16px, button has no padding — effective target is ~16×16 px */
+    function BadIconButton({ onClick }: { onClick: () => void }) {
+      return (
+        <button
+          type="button"
+          onClick={onClick}
+          style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" />
+          </svg>
+          <span className="sr-only">Add item</span>
+        </button>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="Good — padding extends target">
+    ```tsx
+    /* Icon is still 16px visually, but padding makes the target 44×44 px */
+    function GoodIconButton({ onClick }: { onClick: () => void }) {
+      return (
+        <button
+          type="button"
+          onClick={onClick}
+          className="p-3.5 rounded-full hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-blue-600"
+          // p-3.5 = 14px padding on each side → 16 + 14 + 14 = 44px
+          style={{ lineHeight: 0 }}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" />
+          </svg>
+          <span className="sr-only">Add item</span>
+        </button>
+      );
+    }
+    ```
+  </Tab>
+  <Tab title="CSS approach">
+    ```css
+    /* Minimum safe size utility — works with any element size */
+    .touch-target {
+      /* Ensure the element itself is at least 44×44 */
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Alternative: extend the hit area beyond the visual bounds */
+    .touch-target-extended {
+      position: relative;
+    }
+    .touch-target-extended::after {
+      content: '';
+      position: absolute;
+      /* 44px minimum in each dimension */
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+    ```
+  </Tab>
+  <Tab title="Tailwind CSS v4">
+    ```css
+    /* tailwind.css — add utility for minimum touch target */
+    @layer utilities {
+      .touch-min {
+        min-width: 44px;
+        min-height: 44px;
+      }
+
+      .touch-safe {
+        min-width: 48px;
+        min-height: 48px;
+      }
+    }
+    ```
+
+    ```tsx
+    /* Apply to all interactive controls */
+    <button type="button" className="touch-min inline-flex items-center justify-center p-2 rounded">
+      <ChevronRight size={20} aria-hidden />
+      <span className="sr-only">Next page</span>
+    </button>
+    ```
+  </Tab>
+</Tabs>
+
+## Rule 2 — Add at least 8 px gap between adjacent targets
+
+Even correctly sized targets cause errors if placed too close together. A missed tap on one button activates the adjacent button — a frustrating and potentially destructive mistake.
+
+```tsx
+/* Bad — buttons are flush against each other */
+function BadButtonRow() {
+  return (
+    <div className="flex">
+      <button type="button" className="px-3 py-2">Edit</button>
+      <button type="button" className="px-3 py-2">Delete</button>
+    </div>
+  );
+}
+
+/* Good — 8px minimum gap between targets */
+function GoodButtonRow() {
+  return (
+    <div className="flex gap-2"> {/* gap-2 = 8px */}
+      <button type="button" className="px-3 py-2 touch-min rounded">Edit</button>
+      <button
+        type="button"
+        className="px-3 py-2 touch-min rounded text-red-700 border border-red-200"
+      >
+        Delete
+      </button>
+    </div>
+  );
+}
+```
+
+The 8 px gap is especially important for destructive actions placed next to safe actions. Insufficient spacing between "Confirm" and "Delete" is a contributing factor to accidental deletions (see the [swapped-buttons](/reference/categories/feedback) antipattern).
+
+## Rule 3 — Test on a real device, not just DevTools
+
+Browser DevTools device emulation is useful for layout testing but does not accurately simulate touch input. Key differences:
+
+| | DevTools emulation | Real device |
+|--|---------------------|-------------|
+| Touch target feel | Click cursor — precise | Fingertip — imprecise |
+| Finger occlusion | None | Finger covers ~1 cm² |
+| Thumb reach zones | Not simulated | Physically tested |
+| Scroll vs tap ambiguity | None | Real friction |
+| Hover states | Triggered on click | Never triggered |
+
+<Steps>
+  <Step title="Enable touch emulation in DevTools">
+    In Chrome: open DevTools → click the device toolbar icon (or Cmd/Ctrl+Shift+M). Select a device preset or set a custom viewport. This catches obvious layout issues.
+  </Step>
+  <Step title="Test on at least one real iOS device">
+    iPhone SE (smallest current form factor) is the hardest test case. Check that all tap targets are comfortably tappable with a thumb, especially in the top corners and bottom edge.
+  </Step>
+  <Step title="Test on at least one real Android device">
+    Android devices vary more than iOS in screen size and density. A mid-range Android phone at 360 dp width is a good baseline.
+  </Step>
+  <Step title="Use a thumb, not a fingertip">
+    Test with your thumb in one-handed use — this is the most common phone use posture. Pay attention to which regions require stretching to reach and whether small targets in those regions cause errors.
+  </Step>
+  <Step title="Run the axe mobile audit">
+    The axe-core accessibility engine includes touch target size checks. Run it against the mobile viewport to catch elements below 44 × 44 px programmatically.
+  </Step>
+</Steps>
+
+## Common failures
+
+<AccordionGroup>
+  <Accordion title="Icon buttons without padding">
+    A 24 px icon inside a `<button>` with no padding creates a 24 × 24 px tap target. Adding `padding: 10px` brings it to 44 × 44 px without changing the visual icon size. This is the most common touch target failure in production UIs.
+  </Accordion>
+  <Accordion title="Dense link lists">
+    Navigation menus and lists of links often stack items with minimal line height. Ensure each list item has `min-height: 44px` and adequate vertical padding. On mobile, prefer `padding: 12px 16px` over `padding: 4px 8px` for list items.
+
+    ```tsx
+    /* Bad — small line height, no padding */
+    <ul>
+      {items.map(item => (
+        <li key={item.id}>
+          <a href={item.href} className="text-sm">{item.label}</a>
+        </li>
+      ))}
+    </ul>
+
+    /* Good — each link is at least 44px tall */
+    <ul>
+      {items.map(item => (
+        <li key={item.id}>
+          <a
+            href={item.href}
+            className="flex items-center min-h-[44px] px-4 py-3 text-sm"
+          >
+            {item.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+    ```
+  </Accordion>
+  <Accordion title="Small checkboxes and radio buttons">
+    The default browser checkbox is typically 13 × 13 px — far below the 44 px minimum. Always wrap native checkboxes in a larger label element, or build custom checkboxes that meet the minimum size.
+
+    ```tsx
+    /* Extend the target area via the label */
+    <label className="flex items-center gap-3 min-h-[44px] cursor-pointer py-2">
+      <input type="checkbox" className="w-5 h-5 shrink-0" />
+      <span className="text-sm">Subscribe to updates</span>
+    </label>
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Checklist
+
+<Check>All interactive elements (buttons, links, inputs, checkboxes) are at least 44 × 44 CSS px on touch viewports.</Check>
+<Check>Icon buttons use padding to extend the target area without increasing the visual icon size.</Check>
+<Check>Adjacent interactive elements have at least 8 px of space between their touch areas.</Check>
+<Check>Destructive actions are not placed directly adjacent to safe actions without adequate spacing.</Check>
+<Check>Touch targets have been tested on a real device with a thumb, not only in DevTools.</Check>
+<Check>Checkbox and radio button labels extend the tap target to the full 44 px height.</Check>
+
+## Related antipatterns
+
+<CardGroup cols={2}>
+  <Card title="Mobile touch targets" icon="mobile" href="/reference/categories/mobile">
+    8 px tap targets in production. Needs 44 × 44 px minimum to meet WCAG 2.5.5.
+  </Card>
+  <Card title="Swapped buttons" icon="arrows-left-right" href="/reference/categories/feedback">
+    Insufficient spacing between adjacent destructive and safe actions compounds the risk of accidental activation.
+  </Card>
+</CardGroup>
